@@ -1,0 +1,82 @@
+{
+  "project_info": {
+    "project_number": "750805201900",
+    "project_id": "yahweh-cosmetics",
+    "storage_bucket": "yahweh-cosmetics.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:750805201900:android:b4cc99274db5bbad35c6c9",
+        "android_client_info": {
+          "package_name": "com.example.rath_tech_habbit_tracker"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "750805201900-jidjlchnpu1ght6r71in2sc200985vnt.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAMBb10cOJQ_P9P5tDQM9a97vD2Qya4H04"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "750805201900-jidjlchnpu1ght6r71in2sc200985vnt.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "750805201900-m2bkdtl73dej1mphldqh9fv71jfgbqcq.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.yahwehCosmetics"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:750805201900:android:607c57af9faf66c335c6c9",
+        "android_client_info": {
+          "package_name": "com.example.rath_tech_marketing_project"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "750805201900-jidjlchnpu1ght6r71in2sc200985vnt.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAMBb10cOJQ_P9P5tDQM9a97vD2Qya4H04"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "750805201900-jidjlchnpu1ght6r71in2sc200985vnt.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "750805201900-m2bkdtl73dej1mphldqh9fv71jfgbqcq.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.yahwehCosmetics"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
