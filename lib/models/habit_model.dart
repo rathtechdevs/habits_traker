@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../core/constants/app_constants.dart';
 
@@ -57,10 +56,9 @@ class HabitModel {
     this.lastCompletedAt,
   });
 
-  factory HabitModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  factory HabitModel.fromMap(Map<String, dynamic> data) {
     return HabitModel(
-      id: doc.id,
+      id: data['id'] ?? '',
       userId: data['userId'] ?? '',
       title: data['title'] ?? '',
       description: data['description'],
@@ -73,15 +71,15 @@ class HabitModel {
       icon: data['icon'],
       color: Color(data['color'] ?? 0xFF00FFFF),
       isActive: data['isActive'] ?? true,
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: DateTime.parse(data['createdAt']),
       updatedAt: data['updatedAt'] != null 
-          ? (data['updatedAt'] as Timestamp).toDate() 
+          ? DateTime.parse(data['updatedAt']) 
           : null,
       streak: data['streak'] ?? 0,
       bestStreak: data['bestStreak'] ?? 0,
       totalCompletions: data['totalCompletions'] ?? 0,
       lastCompletedAt: data['lastCompletedAt'] != null
-          ? (data['lastCompletedAt'] as Timestamp).toDate()
+          ? DateTime.parse(data['lastCompletedAt'])
           : null,
     );
   }
@@ -100,13 +98,13 @@ class HabitModel {
       'icon': icon,
       'color': color.value,
       'isActive': isActive,
-      'createdAt': Timestamp.fromDate(createdAt),
-      'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
+      'createdAt': createdAt.toIso8601String(),
+      'updatedAt': updatedAt != null ? updatedAt!.toIso8601String() : null,
       'streak': streak,
       'bestStreak': bestStreak,
       'totalCompletions': totalCompletions,
       'lastCompletedAt': lastCompletedAt != null 
-          ? Timestamp.fromDate(lastCompletedAt!) 
+          ? lastCompletedAt!.toIso8601String() 
           : null,
     };
   }
@@ -147,6 +145,21 @@ class HabitModel {
       totalCompletions: totalCompletions ?? this.totalCompletions,
       lastCompletedAt: lastCompletedAt ?? this.lastCompletedAt,
     );
+  }
+
+  // Computed properties
+  bool get isCompletedToday {
+    if (lastCompletedAt == null) return false;
+    
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final completedDate = DateTime(
+      lastCompletedAt!.year, 
+      lastCompletedAt!.month, 
+      lastCompletedAt!.day
+    );
+    
+    return completedDate.isAtSameMomentAs(today);
   }
 
   /// Check if habit is scheduled for today

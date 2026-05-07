@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../viewmodels/auth_viewmodel.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/validators.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../widgets/neon_button.dart';
 import '../../../widgets/neon_text_field.dart';
 
@@ -111,14 +113,6 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
                   
                   // Signup Form
                   _buildSignupForm(),
-                  const SizedBox(height: 24),
-                  
-                  // Divider
-                  _buildDivider(),
-                  const SizedBox(height: 24),
-                  
-                  // Google Sign Up
-                  _buildGoogleSignUp(),
                   const SizedBox(height: 32),
                   
                   // Sign In Link
@@ -358,7 +352,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
         ),
         TextButton(
           onPressed: _isLoading ? null : () {
-            // TODO: Navigate to login
+            context.go(RouteConstants.login);
           },
           child: Text(
             'Sign In',

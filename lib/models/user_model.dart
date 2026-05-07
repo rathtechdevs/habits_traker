@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 class UserModel {
   final String id;
@@ -29,18 +28,17 @@ class UserModel {
     this.notificationsEnabled = true,
   });
 
-  factory UserModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  factory UserModel.fromMap(Map<String, dynamic> data) {
     return UserModel(
-      id: doc.id,
+      id: data['id'] ?? '',
       email: data['email'] ?? '',
       name: data['name'] ?? '',
       photoUrl: data['photoUrl'],
       level: data['level'] ?? 1,
       xp: data['xp'] ?? 0,
       totalXp: data['totalXp'] ?? 0,
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
-      lastActiveAt: (data['lastActiveAt'] as Timestamp).toDate(),
+      createdAt: DateTime.parse(data['createdAt']),
+      lastActiveAt: DateTime.parse(data['lastActiveAt']),
       achievements: List<String>.from(data['achievements'] ?? []),
       preferences: Map<String, dynamic>.from(data['preferences'] ?? {}),
       notificationsEnabled: data['notificationsEnabled'] ?? true,
@@ -55,8 +53,8 @@ class UserModel {
       'level': level,
       'xp': xp,
       'totalXp': totalXp,
-      'createdAt': Timestamp.fromDate(createdAt),
-      'lastActiveAt': Timestamp.fromDate(lastActiveAt),
+      'createdAt': createdAt.toIso8601String(),
+      'lastActiveAt': lastActiveAt.toIso8601String(),
       'achievements': achievements,
       'preferences': preferences,
       'notificationsEnabled': notificationsEnabled,

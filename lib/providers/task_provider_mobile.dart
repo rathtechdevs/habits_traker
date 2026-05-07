@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
-import '../services/notification_service.dart';
+import '../services/web_notification_service.dart';
 
 // Firebase task data provider for mobile platforms
 class Task {
@@ -191,9 +191,9 @@ class TaskNotifier extends StateNotifier<TaskState> {
       
       // Send notification when task is completed
       if (!wasCompleted) {
-        await NotificationService().showTaskCompletionNotification(
-          habitTitle: task.title,
-          xpEarned: task.xpValue,
+        await WebNotificationService().showNotification(
+          title: 'Task Completed!',
+          body: '${task.title} - +${task.xpValue} XP',
         );
       }
     } catch (e) {

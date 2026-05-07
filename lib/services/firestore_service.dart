@@ -1,451 +1,340 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:async';
 import '../models/habit_model.dart';
 import '../models/task_model.dart';
-import '../models/analytics_model.dart';
 import '../models/user_model.dart';
-import '../core/constants/app_constants.dart';
-import '../core/utils/date_utils.dart' as date_utils;
+import '../models/analytics_model.dart';
+
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../models/habit_model.dart';
+import '../models/task_model.dart';
+import '../models/user_model.dart';
+import '../models/analytics_model.dart';
 
 class FirestoreService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-
-  // Get current user ID
-  String? get currentUserId => _auth.currentUser?.uid;
-
-  // Check if user is authenticated
-  bool get isAuthenticated => _auth.currentUser != null;
-
-  /// HABIT OPERATIONS ///
-
-  /// Create a new habit
-  Future<String> createHabit(HabitModel habit) async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
-
-      final docRef = await _firestore
-          .collection(AppConstants.habitsCollection)
-          .add(habit.toFirestore());
-
-      // Update user's total habits count
-      await _updateUserHabitsCount();
-
-      return docRef.id;
-    } catch (e) {
-      throw Exception('Failed to create habit: $e');
-    }
+  static final FirestoreService _instance = FirestoreService._internal();
+  factory FirestoreService() => _instance;
+  FirestoreService._internal() {
+    _initMockData();
   }
 
-  /// Get all habits for current user
-  Stream<List<HabitModel>> getUserHabits() {
-    if (!isAuthenticated) return Stream.value([]);
+  String? get currentUserId => 'web-user-id';
 
-    return _firestore
-        .collection(AppConstants.habitsCollection)
-        .where('userId', isEqualTo: currentUserId)
-        .where('isActive', isEqualTo: true)
-        .orderBy('createdAt', descending: false)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => HabitModel.fromFirestore(doc))
-            .toList());
+  final List<HabitModel> _habits = [];
+  final List<TaskModel> _tasks = [];
+  AnalyticsModel? _analytics;
+
+  final StreamController<List<HabitModel>> _habitsController = StreamController<List<HabitModel>>.broadcast();
+  final StreamController<List<TaskModel>> _tasksController = StreamController<List<TaskModel>>.broadcast();
+  final StreamController<AnalyticsModel> _analyticsController = StreamController<AnalyticsModel>.broadcast();
+
+  void _initMockData() {
+    _habits.addAll([
+      HabitModel(
+        id: '1',
+        title: 'Morning Meditation',
+        icon: '🧘',
+        streak: 7,
+        color: const Color(0xFF00FFFF),
+        selectedDays: [1, 2, 3, 4, 5, 6, 7],
+        reminderTime: const TimeOfDay(hour: 7, minute: 0),
+        difficulty: HabitDifficulty.easy,
+        createdAt: DateTime.now().subtract(const Duration(days: 7)),
+        userId: 'web-user-id',
+      ),
+      HabitModel(
+        id: '2',
+        title: 'Exercise',
+        icon: '💪',
+        streak: 5,
+        color: const Color(0xFFFF00FF),
+        selectedDays: [1, 2, 3, 4, 5],
+        reminderTime: const TimeOfDay(hour: 18, minute: 0),
+        difficulty: HabitDifficulty.hard,
+        createdAt: DateTime.now().subtract(const Duration(days: 5)),
+        userId: 'web-user-id',
+      ),
+      HabitModel(
+        id: '3',
+        title: 'Read Books',
+        icon: '📚',
+        streak: 12,
+        color: const Color(0xFF00FF00),
+        selectedDays: [2, 4, 6],
+        reminderTime: const TimeOfDay(hour: 21, minute: 30),
+        difficulty: HabitDifficulty.medium,
+        createdAt: DateTime.now().subtract(const Duration(days: 12)),
+        userId: 'web-user-id',
+      ),
+    ]);
+
+    _analytics = AnalyticsModel(
+      id: 'mock-id',
+      userId: 'web-user-id',
+      createdAt: DateTime.now().subtract(const Duration(days: 30)),
+      lastUpdated: DateTime.now(),
+      currentStreak: 5,
+      bestStreak: 12,
+      totalHabits: 3,
+      activeHabits: 3,
+      totalTasksCompleted: 24,
+      totalXpEarned: 480,
+    );
+    
+    _generateMockTasks();
   }
 
-  /// Get habit by ID
-  Future<HabitModel> getHabitById(String habitId) async {
-    try {
-      final doc = await _firestore
-          .collection(AppConstants.habitsCollection)
-          .doc(habitId)
-          .get();
-
-      if (!doc.exists) {
-        throw Exception('Habit not found');
+  void _generateMockTasks() {
+    final now = DateTime.now();
+    for (final habit in _habits) {
+      if (habit.isScheduledForToday()) {
+        _tasks.add(TaskModel(
+          id: 'task_${habit.id}',
+          habitId: habit.id,
+          userId: 'web-user-id',
+          date: now,
+          completed: false,
+          createdAt: now,
+          xpEarned: habit.difficulty.xpValue,
+        ));
       }
-
-      return HabitModel.fromFirestore(doc);
-    } catch (e) {
-      throw Exception('Failed to get habit: $e');
     }
   }
 
-  /// Update habit
-  Future<void> updateHabit(HabitModel habit) async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
-
-      await _firestore
-          .collection(AppConstants.habitsCollection)
-          .doc(habit.id)
-          .update(habit.toFirestore());
-    } catch (e) {
-      throw Exception('Failed to update habit: $e');
-    }
+  // Habits
+  Future<void> saveHabit(HabitModel habit) async {
+    await createHabit(habit);
   }
 
-  /// Delete habit
-  Future<void> deleteHabit(String habitId) async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
-
-      await _firestore
-          .collection(AppConstants.habitsCollection)
-          .doc(habitId)
-          .update({'isActive': false});
-
-      // Delete associated tasks
-      await _firestore
-          .collection(AppConstants.tasksCollection)
-          .where('habitId', isEqualTo: habitId)
-          .get()
-          .then((snapshot) {
-        for (var doc in snapshot.docs) {
-          doc.reference.delete();
-        }
-      });
-
-      // Update user's total habits count
-      await _updateUserHabitsCount();
-    } catch (e) {
-      throw Exception('Failed to delete habit: $e');
-    }
-  }
-
-  /// TASK OPERATIONS ///
-
-  /// Create a new task
-  Future<String> createTask(TaskModel task) async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
-
-      final docRef = await _firestore
-          .collection(AppConstants.tasksCollection)
-          .add(task.toFirestore());
-
-      return docRef.id;
-    } catch (e) {
-      throw Exception('Failed to create task: $e');
-    }
-  }
-
-  /// Get tasks for a specific date
-  Stream<List<TaskModel>> getTasksForDate(DateTime date) {
-    if (!isAuthenticated) return Stream.value([]);
-
-    final startOfDay = date_utils.DateUtils.startOfDay(date);
-    final endOfDay = date_utils.DateUtils.endOfDay(date);
-
-    return _firestore
-        .collection(AppConstants.tasksCollection)
-        .where('userId', isEqualTo: currentUserId)
-        .where('date', isGreaterThanOrEqualTo: startOfDay)
-        .where('date', isLessThanOrEqualTo: endOfDay)
-        .orderBy('createdAt', descending: false)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => TaskModel.fromFirestore(doc))
-            .toList());
-  }
-
-  /// Get tasks for a date range
-  Stream<List<TaskModel>> getTasksForDateRange(DateTime startDate, DateTime endDate) {
-    if (!isAuthenticated) return Stream.value([]);
-
-    return _firestore
-        .collection(AppConstants.tasksCollection)
-        .where('userId', isEqualTo: currentUserId)
-        .where('date', isGreaterThanOrEqualTo: startDate)
-        .where('date', isLessThanOrEqualTo: endDate)
-        .orderBy('date', descending: false)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => TaskModel.fromFirestore(doc))
-            .toList());
-  }
-
-  /// Get today's tasks
-  Stream<List<TaskModel>> getTodayTasks() {
-    return getTasksForDate(DateTime.now());
-  }
-
-  /// Update task
-  Future<void> updateTask(TaskModel task) async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
-
-      await _firestore
-          .collection(AppConstants.tasksCollection)
-          .doc(task.id)
-          .update(task.toFirestore());
-    } catch (e) {
-      throw Exception('Failed to update task: $e');
-    }
-  }
-
-  /// Mark task as completed
-  Future<void> markTaskCompleted(String taskId, int xp) async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
-
-      final taskRef = _firestore
-          .collection(AppConstants.tasksCollection)
-          .doc(taskId);
-
-      await taskRef.update({
-        'completed': true,
-        'completedAt': DateTime.now(),
-        'updatedAt': DateTime.now(),
-        'xpEarned': xp,
-      });
-
-      // Update user's XP
-      await _addUserXp(xp);
-
-      // Update analytics
-      await _updateTaskCompletionAnalytics();
-    } catch (e) {
-      throw Exception('Failed to mark task as completed: $e');
-    }
-  }
-
-  /// Generate daily tasks for all active habits
-  Future<void> generateDailyTasks() async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
-
-      final today = DateTime.now();
-      final startOfDay = date_utils.DateUtils.startOfDay(today);
-
-      // Get all active habits
-      final habitsSnapshot = await _firestore
-          .collection(AppConstants.habitsCollection)
-          .where('userId', isEqualTo: currentUserId)
-          .where('isActive', isEqualTo: true)
-          .get();
-
-      // Check if tasks already exist for today
-      final existingTasksSnapshot = await _firestore
-          .collection(AppConstants.tasksCollection)
-          .where('userId', isEqualTo: currentUserId)
-          .where('date', isGreaterThanOrEqualTo: startOfDay)
-          .where('date', isLessThanOrEqualTo: date_utils.DateUtils.endOfDay(today))
-          .get();
-
-      final existingHabitIds = existingTasksSnapshot.docs
-          .map((doc) => TaskModel.fromFirestore(doc).habitId)
-          .toSet();
-
-      // Create tasks for habits that don't have tasks today
-      for (var habitDoc in habitsSnapshot.docs) {
-        final habit = HabitModel.fromFirestore(habitDoc);
-        
-        if (!existingHabitIds.contains(habit.id) && habit.isScheduledForToday()) {
-          final task = TaskModel(
-            id: '', // Will be generated by Firestore
-            habitId: habit.id,
-            userId: currentUserId!,
-            date: startOfDay,
-            createdAt: DateTime.now(),
-          );
-
-          await createTask(task);
-        }
-      }
-    } catch (e) {
-      throw Exception('Failed to generate daily tasks: $e');
-    }
-  }
-
-  /// ANALYTICS OPERATIONS ///
-
-  /// Get user analytics
-  Stream<AnalyticsModel> getUserAnalytics() {
-    if (!isAuthenticated) return Stream.empty();
-
-    return _firestore
-        .collection(AppConstants.analyticsCollection)
-        .doc(currentUserId)
-        .snapshots()
-        .map((doc) {
-      if (doc.exists) {
-        return AnalyticsModel.fromFirestore(doc);
-      } else {
-        // Create default analytics document
-        final defaultAnalytics = AnalyticsModel(
-          id: currentUserId!,
-          userId: currentUserId!,
-          lastUpdated: DateTime.now(),
+  Future<void> createHabit(HabitModel habit) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    final newId = habit.id.isEmpty ? DateTime.now().millisecondsSinceEpoch.toString() : habit.id;
+    final newHabit = habit.copyWith(id: newId);
+    _habits.removeWhere((h) => h.id == newHabit.id);
+    _habits.add(newHabit);
+    
+    // Auto-generate task for this habit if scheduled for today
+    if (newHabit.isScheduledForToday()) {
+      final taskId = 'task_${newHabit.id}';
+      if (!_tasks.any((t) => t.id == taskId)) {
+        _tasks.add(TaskModel(
+          id: taskId,
+          habitId: newHabit.id,
+          userId: 'web-user-id',
+          date: DateTime.now(),
+          completed: false,
           createdAt: DateTime.now(),
-        );
-        _createDefaultAnalytics(defaultAnalytics);
-        return defaultAnalytics;
+          xpEarned: newHabit.difficulty.xpValue,
+        ));
+        _tasksController.add(List.from(_tasks));
       }
-    });
+    }
+    
+    _habitsController.add(List.from(_habits));
+    _updateAnalyticsOnHabitChange();
   }
 
-  /// Update analytics
+  Future<void> updateHabit(HabitModel habit) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    _habits.removeWhere((h) => h.id == habit.id);
+    _habits.add(habit);
+    _habitsController.add(List.from(_habits));
+    _updateAnalyticsOnHabitChange();
+  }
+
+  Stream<List<HabitModel>> getHabits(String userId) async* {
+    yield List.from(_habits);
+    yield* _habitsController.stream;
+  }
+
+  Stream<List<HabitModel>> getUserHabits() async* {
+    yield List.from(_habits);
+    yield* _habitsController.stream;
+  }
+
+  Future<void> deleteHabit(String habitId) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    _habits.removeWhere((h) => h.id == habitId);
+    _tasks.removeWhere((t) => t.habitId == habitId);
+    _habitsController.add(List.from(_habits));
+    _tasksController.add(List.from(_tasks));
+    _updateAnalyticsOnHabitChange();
+  }
+
+  // Tasks
+  Future<void> saveTask(TaskModel task) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    _tasks.removeWhere((t) => t.id == task.id);
+    _tasks.add(task);
+    _tasksController.add(List.from(_tasks));
+  }
+
+  Future<void> updateTask(TaskModel task) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    _tasks.removeWhere((t) => t.id == task.id);
+    _tasks.add(task);
+    _tasksController.add(List.from(_tasks));
+    _updateAnalyticsCompletions();
+  }
+
+  Future<void> markTaskCompleted(String taskId, int xp) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    final index = _tasks.indexWhere((t) => t.id == taskId);
+    if (index != -1) {
+      final updated = _tasks[index].copyWith(completed: true, completedAt: DateTime.now(), xpEarned: xp);
+      _tasks[index] = updated;
+      _tasksController.add(List.from(_tasks));
+      
+      // Update habit streak and completions
+      final habitIndex = _habits.indexWhere((h) => h.id == updated.habitId);
+      if (habitIndex != -1) {
+        final habitUpdated = _habits[habitIndex].markCompleted();
+        _habits[habitIndex] = habitUpdated;
+        _habitsController.add(List.from(_habits));
+      }
+      
+      _updateAnalyticsCompletions();
+    }
+  }
+
+  Future<void> generateDailyTasks() async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    final now = DateTime.now();
+    bool updated = false;
+    for (final habit in _habits) {
+      if (habit.isScheduledForToday()) {
+        final taskId = 'task_${habit.id}';
+        if (!_tasks.any((t) => t.id == taskId)) {
+          _tasks.add(TaskModel(
+            id: taskId,
+            habitId: habit.id,
+            userId: 'web-user-id',
+            date: now,
+            completed: false,
+            createdAt: now,
+            xpEarned: habit.difficulty.xpValue,
+          ));
+          updated = true;
+        }
+      }
+    }
+    if (updated) {
+      _tasksController.add(List.from(_tasks));
+    }
+  }
+
+  Stream<List<TaskModel>> getTasks(String userId, DateTime date) async* {
+    yield List.from(_tasks);
+    yield* _tasksController.stream;
+  }
+
+  Stream<List<TaskModel>> getTodayTasks() async* {
+    yield List.from(_tasks);
+    yield* _tasksController.stream;
+  }
+
+  Stream<List<TaskModel>> getTasksForDate(DateTime date) async* {
+    yield List.from(_tasks);
+    yield* _tasksController.stream;
+  }
+
+  Stream<List<TaskModel>> getTasksForDateRange(DateTime start, DateTime end) async* {
+    yield List.from(_tasks);
+    yield* _tasksController.stream;
+  }
+
+  // User
+  Future<void> saveUser(UserModel user) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+  }
+
+  Future<UserModel?> getUser(String userId) async {
+    return null;
+  }
+
+  // Analytics
+  Future<void> saveAnalytics(AnalyticsModel analytics) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    _analytics = analytics;
+    _analyticsController.add(_analytics!);
+  }
+
   Future<void> updateAnalytics(AnalyticsModel analytics) async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
-
-      await _firestore
-          .collection(AppConstants.analyticsCollection)
-          .doc(currentUserId)
-          .set(analytics.toFirestore());
-    } catch (e) {
-      throw Exception('Failed to update analytics: $e');
-    }
+    await Future.delayed(const Duration(milliseconds: 100));
+    _analytics = analytics;
+    _analyticsController.add(_analytics!);
   }
 
-  /// USER OPERATIONS ///
-
-  /// Update user XP
-  Future<void> _addUserXp(int xp) async {
-    try {
-      final userRef = _firestore
-          .collection(AppConstants.usersCollection)
-          .doc(currentUserId);
-
-      final userDoc = await userRef.get();
-      if (userDoc.exists) {
-        final user = UserModel.fromFirestore(userDoc);
-        final updatedUser = user.addXp(xp);
-        await userRef.update(updatedUser.toFirestore());
-      }
-    } catch (e) {
-      // Log error but don't throw to avoid breaking task completion
-      print('Failed to update user XP: $e');
+  Stream<AnalyticsModel> getUserAnalytics() async* {
+    if (_analytics != null) {
+      yield _analytics!;
     }
+    yield* _analyticsController.stream;
   }
 
-  /// Update user habits count
-  Future<void> _updateUserHabitsCount() async {
-    try {
-      final habitsSnapshot = await _firestore
-          .collection(AppConstants.habitsCollection)
-          .where('userId', isEqualTo: currentUserId)
-          .where('isActive', isEqualTo: true)
-          .get();
-
-      final activeHabitsCount = habitsSnapshot.docs.length;
-
-      await _firestore
-          .collection(AppConstants.usersCollection)
-          .doc(currentUserId)
-          .update({
-        'totalHabits': activeHabitsCount,
-        'lastActiveAt': DateTime.now(),
-      });
-    } catch (e) {
-      // Log error but don't throw
-      print('Failed to update habits count: $e');
-    }
+  Future<AnalyticsModel?> getAnalytics(String userId) async {
+    return _analytics;
   }
 
-  /// Update task completion analytics
-  Future<void> _updateTaskCompletionAnalytics() async {
-    try {
-      final analyticsRef = _firestore
-          .collection(AppConstants.analyticsCollection)
-          .doc(currentUserId);
-
-      final analyticsDoc = await analyticsRef.get();
-      if (analyticsDoc.exists) {
-        final analytics = AnalyticsModel.fromFirestore(analyticsDoc);
-        
-        // Update today's completion count
-        final today = date_utils.DateUtils.formatDate(DateTime.now());
-        final updatedAnalytics = analytics.updateWeeklyCompletion(
-          DateTime.now(),
-          (analytics.weeklyCompletion[today] ?? 0) + 1,
-        ).updateMonthlyCompletion(
-          DateTime.now(),
-          (analytics.monthlyCompletion[today] ?? 0) + 1,
-        );
-
-        await analyticsRef.set(updatedAnalytics.toFirestore());
-      }
-    } catch (e) {
-      // Log error but don't throw
-      print('Failed to update analytics: $e');
-    }
-  }
-
-  /// Create default analytics document
-  Future<void> _createDefaultAnalytics(AnalyticsModel analytics) async {
-    try {
-      await _firestore
-          .collection(AppConstants.analyticsCollection)
-          .doc(currentUserId)
-          .set(analytics.toFirestore());
-    } catch (e) {
-      print('Failed to create default analytics: $e');
-    }
-  }
-
-  /// Get completion statistics
   Future<Map<String, dynamic>> getCompletionStats() async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
+    return {};
+  }
 
-      final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
-      
-      final tasksSnapshot = await _firestore
-          .collection(AppConstants.tasksCollection)
-          .where('userId', isEqualTo: currentUserId)
-          .where('date', isGreaterThanOrEqualTo: thirtyDaysAgo)
-          .get();
+  Future<Map<String, dynamic>> getHabitPerformance(String habitId) async {
+    return {};
+  }
 
-      final tasks = tasksSnapshot.docs
-          .map((doc) => TaskModel.fromFirestore(doc))
-          .toList();
-
-      final totalTasks = tasks.length;
-      final completedTasks = tasks.where((task) => task.completed).length;
-      final completionRate = totalTasks > 0 ? completedTasks / totalTasks : 0.0;
-
-      return {
-        'totalTasks': totalTasks,
-        'completedTasks': completedTasks,
-        'completionRate': completionRate,
-      };
-    } catch (e) {
-      throw Exception('Failed to get completion stats: $e');
+  void _updateAnalyticsOnHabitChange() {
+    if (_analytics != null) {
+      _analytics = _analytics!.copyWith(
+        totalHabits: _habits.length,
+        activeHabits: _habits.where((h) => h.isActive).length,
+        lastUpdated: DateTime.now(),
+      );
+      _analyticsController.add(_analytics!);
     }
   }
 
-  /// Get habit performance data
-  Future<Map<String, dynamic>> getHabitPerformance(String habitId) async {
-    try {
-      if (!isAuthenticated) throw Exception('User not authenticated');
+  void _updateAnalyticsCompletions() {
+    if (_analytics != null) {
+      final now = DateTime.now();
+      final totalCompleted = _tasks.where((t) => t.completed).length;
+      final totalXp = _tasks.where((t) => t.completed).fold(480, (sum, t) => sum + t.xpEarned);
 
-      final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
-      
-      final tasksSnapshot = await _firestore
-          .collection(AppConstants.tasksCollection)
-          .where('userId', isEqualTo: currentUserId)
-          .where('habitId', isEqualTo: habitId)
-          .where('date', isGreaterThanOrEqualTo: thirtyDaysAgo)
-          .get();
+      final Map<String, int> weeklyMap = Map<String, int>.from(_analytics!.weeklyCompletion);
+      final Map<String, int> monthlyMap = Map<String, int>.from(_analytics!.monthlyCompletion);
 
-      final tasks = tasksSnapshot.docs
-          .map((doc) => TaskModel.fromFirestore(doc))
-          .toList();
+      final Map<String, int> dailyCounts = {};
+      for (final task in _tasks) {
+        if (task.completed) {
+          final dateToUse = task.completedAt ?? task.date;
+          final dateKey = _formatDateKey(dateToUse);
+          dailyCounts[dateKey] = (dailyCounts[dateKey] ?? 0) + 1;
+        } else {
+          final dateKey = _formatDateKey(task.date);
+          if (!dailyCounts.containsKey(dateKey)) {
+            dailyCounts[dateKey] = 0;
+          }
+        }
+      }
 
-      final totalTasks = tasks.length;
-      final completedTasks = tasks.where((task) => task.completed).length;
-      final completionRate = totalTasks > 0 ? completedTasks / totalTasks : 0.0;
-      final totalXp = tasks.fold(0, (sum, task) => sum + task.xpEarned);
+      dailyCounts.forEach((dateKey, count) {
+        weeklyMap[dateKey] = count;
+        monthlyMap[dateKey] = count;
+      });
 
-      return {
-        'totalTasks': totalTasks,
-        'completedTasks': completedTasks,
-        'completionRate': completionRate,
-        'totalXp': totalXp,
-      };
-    } catch (e) {
-      throw Exception('Failed to get habit performance: $e');
+      _analytics = _analytics!.copyWith(
+        totalTasksCompleted: totalCompleted + 24,
+        totalXpEarned: totalXp,
+        weeklyCompletion: weeklyMap,
+        monthlyCompletion: monthlyMap,
+        lastUpdated: now,
+      );
+      _analyticsController.add(_analytics!);
     }
+  }
+
+  String _formatDateKey(DateTime date) {
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 }

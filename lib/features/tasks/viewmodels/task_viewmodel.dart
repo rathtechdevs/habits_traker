@@ -36,6 +36,75 @@ class TaskViewModelState {
     this.errorMessage,
   });
 
+  // Computed properties
+  bool get isLoading => state == TaskState.loading;
+
+  // Computed properties
+  List<TaskModel> get completedTodayTasks => 
+      todayTasks.where((task) => task.completed).toList();
+  
+  List<TaskModel> get pendingTodayTasks => 
+      todayTasks.where((task) => !task.completed).toList();
+  
+  List<TaskModel> get overdueTasks {
+    final now = DateTime.now();
+    return todayTasks.where((task) => 
+        !task.completed && task.dueDate.isBefore(now)).toList();
+  }
+  
+  double get todayCompletionRate {
+    if (todayTasks.isEmpty) return 0.0;
+    return completedTodayTasks.length / todayTasks.length;
+  }
+  
+  int get todayXPEarned {
+    return completedTodayTasks.fold(0, (sum, task) => sum + task.xpValue) as int;
+  }
+
+  // Methods for analytics
+  Map<String, dynamic> getWeeklyStats() {
+    final now = DateTime.now();
+    final weekStart = now.subtract(Duration(days: now.weekday - 1));
+    final weekTasks = allTasks.where((task) => 
+        task.date.isAfter(weekStart.subtract(const Duration(days: 1)))).toList();
+    
+    return {
+      'total': weekTasks.length,
+      'completed': weekTasks.where((t) => t.completed).length,
+      'xp': weekTasks.where((t) => t.completed).fold(0, (sum, t) => sum + t.xpValue) as int,
+    };
+  }
+  
+  Map<String, dynamic> getMonthlyStats() {
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1);
+    final monthTasks = allTasks.where((task) => 
+        task.date.isAfter(monthStart.subtract(const Duration(days: 1)))).toList();
+    
+    return {
+      'total': monthTasks.length,
+      'completed': monthTasks.where((t) => t.completed).length,
+      'xp': monthTasks.where((t) => t.completed).fold(0, (sum, t) => sum + t.xpValue) as int,
+    };
+  }
+  
+  List<Map<String, dynamic>> getLast7DaysData() {
+    final now = DateTime.now();
+    return List.generate(7, (index) {
+      final date = now.subtract(Duration(days: 6 - index));
+      final dayTasks = allTasks.where((task) => 
+          task.date.year == date.year && 
+          task.date.month == date.month && 
+          task.date.day == date.day).toList();
+      
+      return {
+        'date': date,
+        'total': dayTasks.length,
+        'completed': dayTasks.where((t) => t.completed).length,
+      };
+    });
+  }
+
   TaskViewModelState copyWith({
     TaskState? state,
     List<TaskModel>? todayTasks,

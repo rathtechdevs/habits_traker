@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../viewmodels/task_viewmodel.dart';
+import '../../../models/task_model.dart';
+import '../../../models/habit_model.dart';
+import '../../habits/viewmodels/habit_viewmodel.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../widgets/neon_button.dart';
@@ -317,6 +320,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   }
 
   Widget _buildTaskCard(TaskModel task, int index) {
+    final habits = ref.watch(habitViewModelProvider).habits;
+    final habit = habits.firstWhere(
+      (h) => h.id == task.habitId,
+      orElse: () => HabitModel(
+        id: '',
+        userId: '',
+        title: 'Task for habit',
+        selectedDays: [],
+        reminderTime: const TimeOfDay(hour: 0, minute: 0),
+        createdAt: DateTime.now(),
+      ),
+    );
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -325,14 +341,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         border: Border.all(
           color: task.completed 
               ? AppTheme.successColor.withOpacity(0.3)
-              : AppTheme.primaryColor.withOpacity(0.2),
+              : habit.color.withOpacity(0.2),
           width: 1,
         ),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
         leading: GestureDetector(
-          onTap: () => _toggleTaskCompletion(task),
+          onTap: () => _toggleTaskCompletion(task, habit),
           child: Container(
             width: 24,
             height: 24,
@@ -344,7 +360,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               border: Border.all(
                 color: task.completed 
                     ? AppTheme.successColor 
-                    : AppTheme.primaryColor.withOpacity(0.5),
+                    : habit.color.withOpacity(0.5),
                 width: 2,
               ),
             ),
@@ -357,20 +373,32 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 : null,
           ),
         ),
-        title: Text(
-          'Task for habit: ${task.habitId}',
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: task.completed 
-                ? AppTheme.secondaryTextColor 
-                : AppTheme.primaryTextColor,
-            decoration: task.completed 
-                ? TextDecoration.lineThrough 
-                : null,
-          ),
+        title: Row(
+          children: [
+            Text(
+              '${habit.icon ?? '🎯'} ',
+              style: const TextStyle(fontSize: 18),
+            ),
+            Expanded(
+              child: Text(
+                habit.title,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: task.completed 
+                      ? AppTheme.secondaryTextColor 
+                      : AppTheme.primaryTextColor,
+                  decoration: task.completed 
+                      ? TextDecoration.lineThrough 
+                      : null,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SizedBox(height: 4),
             Text(
               task.statusText,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -398,7 +426,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               )
             : Icon(
                 Icons.circle_outlined,
-                color: AppTheme.primaryColor.withOpacity(0.5),
+                color: habit.color.withOpacity(0.5),
               ),
       ),
     ).animate(controller: _animationController).slideX(
@@ -422,12 +450,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     }
   }
 
-  void _toggleTaskCompletion(TaskModel task) async {
+  void _toggleTaskCompletion(TaskModel task, HabitModel habit) async {
     if (task.completed) {
       await ref.read(taskViewModelProvider.notifier).uncompleteTask(task.id);
     } else {
-      // Calculate XP based on habit difficulty (mock for now)
-      final xp = 10; // Default XP
+      final xp = habit.id.isNotEmpty ? habit.difficulty.xpValue : 10;
       await ref.read(taskViewModelProvider.notifier).completeTask(task.id, xp);
     }
   }

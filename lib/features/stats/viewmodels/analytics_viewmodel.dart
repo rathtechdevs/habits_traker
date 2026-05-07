@@ -35,6 +35,147 @@ class AnalyticsViewModelState {
     this.errorMessage,
   });
 
+  // Methods for analytics data
+  List<Map<String, dynamic>> getWeeklyChartData() {
+    final now = DateTime.now();
+    final weekData = analytics?.getCurrentWeekData() ?? {};
+    
+    return List.generate(7, (index) {
+      final date = now.subtract(Duration(days: 6 - index));
+      final dateKey = date_utils.DateUtils.formatDate(date);
+      final completedCount = weekData[dateKey] ?? 0;
+      
+      return {
+        'day': date_utils.DateUtils.getShortDayName(date.weekday),
+        'date': date,
+        'completed': completedCount,
+        'habits': (habitPerformance['habits'] ?? {})[dateKey] ?? 0,
+        'tasks': (habitPerformance['tasks'] ?? {})[dateKey] ?? 0,
+      };
+    });
+  }
+  
+  List<Map<String, dynamic>> getMonthlyChartData() {
+    final now = DateTime.now();
+    final monthData = analytics?.getCurrentMonthData() ?? {};
+    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    
+    return List.generate(daysInMonth, (index) {
+      final day = index + 1;
+      final date = DateTime(now.year, now.month, day);
+      final dateKey = date_utils.DateUtils.formatDate(date);
+      final completedCount = monthData[dateKey] ?? 0;
+      
+      return {
+        'day': day.toString(),
+        'date': date,
+        'completed': completedCount,
+        'habits': (habitPerformance['habits'] ?? {})[dateKey] ?? 0,
+        'tasks': (habitPerformance['tasks'] ?? {})[dateKey] ?? 0,
+      };
+    });
+  }
+
+  List<Map<String, dynamic>> getYearlyChartData() {
+    final now = DateTime.now();
+    final monthlyData = analytics?.monthlyCompletion ?? {};
+    
+    final months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    
+    return List.generate(12, (index) {
+      final monthIndex = index + 1;
+      int completedCount = 0;
+      
+      monthlyData.forEach((dateKey, count) {
+        try {
+          final date = DateTime.parse(dateKey);
+          if (date.year == now.year && date.month == monthIndex) {
+            completedCount += count;
+          }
+        } catch (_) {}
+      });
+      
+      return {
+        'day': months[index],
+        'completed': completedCount,
+      };
+    });
+  }
+  
+  Map<String, dynamic> getAchievementsProgress() {
+    if (analytics == null) return {};
+    
+    final achievements = analytics!.achievements;
+    final currentStreak = analytics!.currentStreak;
+    final totalXp = analytics!.totalXpEarned;
+    
+    return {
+      'levelProgress': analytics!.levelProgress,
+      'nextLevelXP': analytics!.nextLevelXP,
+      'currentLevelXP': analytics!.currentLevelXP,
+      'firstHabit': achievements.contains('first_habit'),
+      'weekStreak': achievements.contains('week_streak') || currentStreak >= 7,
+      'monthStreak': achievements.contains('month_streak') || currentStreak >= 30,
+      'hundredStreak': achievements.contains('hundred_streak') || currentStreak >= 100,
+      'level10': achievements.contains('level_10') || analytics!.currentLevel >= 10,
+      'level25': achievements.contains('level_25') || analytics!.currentLevel >= 25,
+      'level50': achievements.contains('level_50') || analytics!.currentLevel >= 50,
+      'xp1000': achievements.contains('xp_1000') || totalXp >= 1000,
+      'xp5000': achievements.contains('xp_5000') || totalXp >= 5000,
+      'xp10000': achievements.contains('xp_10000') || totalXp >= 10000,
+    };
+  }
+  
+  List<String> getMotivationalInsights() {
+    if (analytics == null) return ['💪 Keep going! Every small step counts!'];
+    
+    final insights = <String>[];
+    final score = analytics!.disciplineScore;
+
+    if (score >= 80) {
+      insights.add("Outstanding discipline! You're in the top tier of habit masters!");
+    } else if (score >= 60) {
+      insights.add("Great progress! Your consistency is paying off!");
+    } else if (score >= 40) {
+      insights.add("You're building momentum. Keep pushing forward!");
+    } else {
+      insights.add("Every day is a new opportunity to grow!");
+    }
+
+    if (analytics!.currentStreak >= 7) {
+      insights.add('🔥 Amazing! You have a ${analytics!.currentStreak}-day streak!');
+    }
+    
+    if (analytics!.completionRate >= 0.8) {
+      insights.add('🎯 Great job! Your completion rate is ${((analytics!.completionRate) * 100).round()}%');
+    }
+    
+    return insights;
+  }
+
+  Map<String, dynamic> getPerformanceSummary() {
+    if (analytics == null) return {};
+
+    return {
+      'disciplineScore': analytics!.disciplineScore,
+      'motivationalMessage': analytics!.getMotivationalMessage(),
+      'currentStreak': analytics!.currentStreak,
+      'bestStreak': analytics!.bestStreak,
+      'completionRate': analytics!.completionRate,
+      'totalHabits': analytics!.totalHabits,
+      'activeHabits': analytics!.activeHabits,
+      'totalTasksCompleted': analytics!.totalTasksCompleted,
+      'totalXpEarned': analytics!.totalXpEarned,
+      'currentLevel': analytics!.currentLevel,
+      'achievements': analytics!.achievements.length,
+      'trend': analytics!.getCompletionTrend(),
+      'bestDay': analytics!.getBestDayOfWeek(),
+    };
+  }
+
   AnalyticsViewModelState copyWith({
     AnalyticsState? state,
     AnalyticsModel? analytics,
@@ -202,181 +343,6 @@ class AnalyticsViewModel extends StateNotifier<AnalyticsViewModelState> {
     }
   }
 
-  // Get weekly chart data
-  List<Map<String, dynamic>> getWeeklyChartData() {
-    final analytics = state.analytics;
-    if (analytics == null) return [];
-
-    final weekData = analytics.getCurrentWeekData();
-    final chartData = <Map<String, dynamic>>[];
-
-    for (int i = 0; i < 7; i++) {
-      final date = DateTime.now().subtract(Duration(days: 6 - i));
-      final dateKey = date_utils.DateUtils.formatDate(date);
-      final completedCount = weekData[dateKey] ?? 0;
-
-      chartData.add({
-        'day': date_utils.DateUtils.getShortDayName(date.weekday),
-        'date': date,
-        'completed': completedCount,
-        'planned': analytics.activeHabits, // This would come from actual habit data
-      });
-    }
-
-    return chartData;
-  }
-
-  // Get monthly chart data
-  List<Map<String, dynamic>> getMonthlyChartData() {
-    final analytics = state.analytics;
-    if (analytics == null) return [];
-
-    final monthData = analytics.getCurrentMonthData();
-    final chartData = <Map<String, dynamic>>[];
-
-    final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-
-    for (int day = 1; day <= daysInMonth; day++) {
-      final date = DateTime(now.year, now.month, day);
-      final dateKey = date_utils.DateUtils.formatDate(date);
-      final completedCount = monthData[dateKey] ?? 0;
-
-      chartData.add({
-        'day': day.toString(),
-        'date': date,
-        'completed': completedCount,
-        'planned': analytics.activeHabits, // This would come from actual habit data
-      });
-    }
-
-    return chartData;
-  }
-
-  // Get completion trends
-  Map<String, dynamic> getCompletionTrends() {
-    final analytics = state.analytics;
-    if (analytics == null) return {};
-
-    final weekData = analytics.getCurrentWeekData();
-    final monthData = analytics.getCurrentMonthData();
-
-    // Calculate weekly trend
-    final weekValues = weekData.values.toList();
-    final weekTrend = _calculateTrend(weekValues);
-
-    // Calculate monthly trend
-    final monthValues = monthData.values.toList();
-    final monthTrend = _calculateTrend(monthValues);
-
-    return {
-      'weeklyTrend': weekTrend,
-      'monthlyTrend': monthTrend,
-      'bestDay': analytics.getBestDayOfWeek(),
-      'completionTrend': analytics.getCompletionTrend(),
-    };
-  }
-
-  // Calculate trend direction
-  String _calculateTrend(List<int> values) {
-    if (values.length < 2) return 'stable';
-
-    final firstHalf = values.take(values.length ~/ 2).toList();
-    final secondHalf = values.skip(values.length ~/ 2).toList();
-
-    final firstAvg = firstHalf.isEmpty ? 0 : firstHalf.reduce((a, b) => a + b) / firstHalf.length;
-    final secondAvg = secondHalf.isEmpty ? 0 : secondHalf.reduce((a, b) => a + b) / secondHalf.length;
-
-    final difference = secondAvg - firstAvg;
-
-    if (difference > 0.5) return 'improving';
-    if (difference < -0.5) return 'declining';
-    return 'stable';
-  }
-
-  // Get achievements progress
-  Map<String, dynamic> getAchievementsProgress() {
-    final analytics = state.analytics;
-    if (analytics == null) return {};
-
-    final achievements = analytics.achievements;
-    final currentStreak = analytics.currentStreak;
-    final totalXp = analytics.totalXpEarned;
-
-    return {
-      'firstHabit': achievements.contains('first_habit'),
-      'weekStreak': achievements.contains('week_streak') || currentStreak >= 7,
-      'monthStreak': achievements.contains('month_streak') || currentStreak >= 30,
-      'hundredStreak': achievements.contains('hundred_streak') || currentStreak >= 100,
-      'level10': achievements.contains('level_10') || analytics.currentLevel >= 10,
-      'level25': achievements.contains('level_25') || analytics.currentLevel >= 25,
-      'level50': achievements.contains('level_50') || analytics.currentLevel >= 50,
-      'xp1000': achievements.contains('xp_1000') || totalXp >= 1000,
-      'xp5000': achievements.contains('xp_5000') || totalXp >= 5000,
-      'xp10000': achievements.contains('xp_10000') || totalXp >= 10000,
-    };
-  }
-
-  // Get motivational insights
-  List<String> getMotivationalInsights() {
-    final analytics = state.analytics;
-    if (analytics == null) return [];
-
-    final insights = <String>[];
-    final score = analytics.disciplineScore;
-
-    // Discipline score insights
-    if (score >= 80) {
-      insights.add("Outstanding discipline! You're in the top tier of habit masters!");
-    } else if (score >= 60) {
-      insights.add("Great progress! Your consistency is paying off!");
-    } else if (score >= 40) {
-      insights.add("You're building momentum. Keep pushing forward!");
-    } else {
-      insights.add("Every day is a new opportunity to grow!");
-    }
-
-    // Streak insights
-    if (analytics.currentStreak >= 30) {
-      insights.add("Incredible! A 30+ day streak shows amazing commitment!");
-    } else if (analytics.currentStreak >= 7) {
-      insights.add("A week-long streak! You're building a great habit!");
-    } else if (analytics.currentStreak >= 3) {
-      insights.add("Three days strong! Keep the momentum going!");
-    }
-
-    // Completion rate insights
-    if (analytics.completionRate >= 0.8) {
-      insights.add("80%+ completion rate! You're crushing it!");
-    } else if (analytics.completionRate >= 0.6) {
-      insights.add("Good consistency! Room to grow even more!");
-    }
-
-    return insights;
-  }
-
-  // Get performance summary
-  Map<String, dynamic> getPerformanceSummary() {
-    final analytics = state.analytics;
-    if (analytics == null) return {};
-
-    return {
-      'disciplineScore': analytics.disciplineScore,
-      'motivationalMessage': analytics.getMotivationalMessage(),
-      'currentStreak': analytics.currentStreak,
-      'bestStreak': analytics.bestStreak,
-      'completionRate': analytics.completionRate,
-      'totalHabits': analytics.totalHabits,
-      'activeHabits': analytics.activeHabits,
-      'totalTasksCompleted': analytics.totalTasksCompleted,
-      'totalXpEarned': analytics.totalXpEarned,
-      'currentLevel': analytics.currentLevel,
-      'achievements': analytics.achievements.length,
-      'trend': analytics.getCompletionTrend(),
-      'bestDay': analytics.getBestDayOfWeek(),
-    };
-  }
-
   // Clear error state
   void clearError() {
     state = state.copyWith(
@@ -429,6 +395,12 @@ final weeklyChartDataProvider = Provider<List<Map<String, dynamic>>>((ref) {
 final monthlyChartDataProvider = Provider<List<Map<String, dynamic>>>((ref) {
   final analyticsState = ref.watch(analyticsViewModelProvider);
   return analyticsState.getMonthlyChartData();
+});
+
+// Provider for yearly chart data
+final yearlyChartDataProvider = Provider<List<Map<String, dynamic>>>((ref) {
+  final analyticsState = ref.watch(analyticsViewModelProvider);
+  return analyticsState.getYearlyChartData();
 });
 
 // Provider for achievements progress

@@ -29,6 +29,22 @@ dependencies:
   
   # Date & Time
   intl: ^0.18.1
+  
+  # Firebase
+  firebase_core: ^3.1.1
+  firebase_auth: ^5.1.4
+  cloud_firestore: ^5.0.2
+  firebase_messaging: ^15.0.3
+  
+  # Google Sign In
+  google_sign_in: ^6.1.6
+  
+  # Notifications
+  flutter_local_notifications: ^21.0.0
+  permission_handler: ^11.1.0
+  
+  # Timezone
+  timezone: ^0.11.0
 
 dev_dependencies:
   flutter_test:

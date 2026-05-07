@@ -32,6 +32,38 @@ class HabitViewModelState {
     this.errorMessage,
   });
 
+  // Get today's habits
+  List<HabitModel> getTodayHabits() {
+    return habits.where((habit) => habit.isScheduledForToday()).toList();
+  }
+
+  // Get active habits
+  List<HabitModel> get activeHabits {
+    return habits.where((habit) => habit.isActive).toList();
+  }
+
+  // Get loading status
+  bool get isLoading => state == HabitState.loading || 
+                        state == HabitState.creating || 
+                        state == HabitState.updating || 
+                        state == HabitState.deleting;
+
+  Map<String, dynamic> getStatistics() {
+    final now = DateTime.now();
+    final completedToday = habits.where((h) => h.isCompletedToday).length;
+    final totalToday = habits.where((h) => 
+        h.selectedDays.contains(now.weekday == 7 ? 0 : now.weekday - 1)).length;
+    
+    return {
+      'totalHabits': habits.length,
+      'completedToday': completedToday,
+      'totalToday': totalToday,
+      'completionRate': totalToday > 0 ? completedToday / totalToday : 0.0,
+      'longestStreak': habits.isEmpty ? 0 : habits.map((h) => h.streak).reduce((a, b) => a > b ? a : b),
+      'averageStreak': habits.isEmpty ? 0.0 : habits.fold(0.0, (sum, h) => sum + h.streak) / habits.length,
+    };
+  }
+
   HabitViewModelState copyWith({
     HabitState? state,
     List<HabitModel>? habits,
@@ -172,17 +204,6 @@ class HabitViewModel extends StateNotifier<HabitViewModelState> {
     }
   }
 
-  // Get today's habits
-  List<HabitModel> getTodayHabits() {
-    final today = DateTime.now();
-    return state.habits.where((habit) => habit.isScheduledForToday()).toList();
-  }
-
-  // Get active habits
-  List<HabitModel> get activeHabits {
-    return state.habits.where((habit) => habit.isActive).toList();
-  }
-
   // Get habits by difficulty
   Map<HabitDifficulty, List<HabitModel>> getHabitsByDifficulty() {
     final Map<HabitDifficulty, List<HabitModel>> groupedHabits = {};
@@ -252,8 +273,8 @@ class HabitViewModel extends StateNotifier<HabitViewModelState> {
 
   // Get statistics
   Map<String, dynamic> getStatistics() {
-    final activeHabits = this.activeHabits;
-    final todayHabits = getTodayHabits();
+    final activeHabits = state.activeHabits;
+    final todayHabits = state.getTodayHabits();
     
     return {
       'totalHabits': state.habits.length,

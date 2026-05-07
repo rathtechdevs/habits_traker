@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../tasks/viewmodels/task_viewmodel.dart';
 import '../../habits/viewmodels/habit_viewmodel.dart';
 import '../../stats/viewmodels/analytics_viewmodel.dart';
+import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../ai/services/ai_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../widgets/neon_button.dart';
+import '../../../models/habit_model.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -119,7 +121,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   const SizedBox(height: 24),
                   
                   // Today's Tasks Preview
-                  _buildTodayTasksPreview(taskState),
+                  _buildTodayTasksPreview(taskState, habitState),
                   const SizedBox(height: 24),
                   
                   // Recent Habits
@@ -411,7 +413,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     );
   }
 
-  Widget _buildTodayTasksPreview(taskState) {
+  Widget _buildTodayTasksPreview(taskState, habitState) {
     final todayTasks = taskState.todayTasks.take(3).toList();
     
     return Container(
@@ -451,7 +453,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               ),
             )
           else
-            ...todayTasks.map((task) => _buildTaskPreview(task)),
+            ...todayTasks.map((task) => _buildTaskPreview(task, habitState)),
         ],
       ),
     ).animate(controller: _animationController).fadeIn(
@@ -459,7 +461,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     );
   }
 
-  Widget _buildTaskPreview(task) {
+  Widget _buildTaskPreview(task, habitState) {
+    final habits = habitState.habits;
+    final habit = habits.firstWhere(
+      (h) => h.id == task.habitId,
+      orElse: () => HabitModel(
+        id: '',
+        userId: '',
+        title: 'Task for habit',
+        selectedDays: [],
+        reminderTime: const TimeOfDay(hour: 0, minute: 0),
+        createdAt: DateTime.now(),
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -475,7 +490,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               border: Border.all(
                 color: task.completed 
                     ? AppTheme.successColor 
-                    : AppTheme.primaryColor.withOpacity(0.5),
+                    : habit.color.withOpacity(0.5),
                 width: 2,
               ),
             ),
@@ -489,20 +504,31 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              'Task for habit: ${task.habitId}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: task.completed 
-                    ? AppTheme.secondaryTextColor 
-                    : AppTheme.primaryTextColor,
-                decoration: task.completed 
-                    ? TextDecoration.lineThrough 
-                    : null,
-              ),
+            child: Row(
+              children: [
+                Text(
+                  '${habit.icon ?? '🎯'} ',
+                  style: const TextStyle(fontSize: 16),
+                ),
+                Expanded(
+                  child: Text(
+                    habit.title,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: task.completed 
+                          ? AppTheme.secondaryTextColor 
+                          : AppTheme.primaryTextColor,
+                      decoration: task.completed 
+                          ? TextDecoration.lineThrough 
+                          : null,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (task.completed)
-            Icon(
+            const Icon(
               Icons.check_circle,
               color: AppTheme.successColor,
               size: 20,

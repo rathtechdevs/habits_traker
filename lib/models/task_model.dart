@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 class TaskModel {
   final String id;
@@ -11,6 +10,11 @@ class TaskModel {
   final DateTime? updatedAt;
   final String? notes;
   final int xpEarned;
+
+  // Computed properties for compatibility
+  DateTime get dueDate => date;
+  
+  int get xpValue => xpEarned;
 
   const TaskModel({
     required this.id,
@@ -25,20 +29,19 @@ class TaskModel {
     this.xpEarned = 0,
   });
 
-  factory TaskModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  factory TaskModel.fromMap(Map<String, dynamic> data) {
     return TaskModel(
-      id: doc.id,
+      id: data['id'] ?? '',
       habitId: data['habitId'] ?? '',
       userId: data['userId'] ?? '',
-      date: (data['date'] as Timestamp).toDate(),
+      date: DateTime.parse(data['date']),
       completed: data['completed'] ?? false,
       completedAt: data['completedAt'] != null 
-          ? (data['completedAt'] as Timestamp).toDate() 
+          ? DateTime.parse(data['completedAt']) 
           : null,
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: DateTime.parse(data['createdAt']),
       updatedAt: data['updatedAt'] != null 
-          ? (data['updatedAt'] as Timestamp).toDate() 
+          ? DateTime.parse(data['updatedAt']) 
           : null,
       notes: data['notes'],
       xpEarned: data['xpEarned'] ?? 0,
@@ -49,14 +52,14 @@ class TaskModel {
     return {
       'habitId': habitId,
       'userId': userId,
-      'date': Timestamp.fromDate(date),
+      'date': date.toIso8601String(),
       'completed': completed,
       'completedAt': completedAt != null 
-          ? Timestamp.fromDate(completedAt!) 
+          ? completedAt!.toIso8601String() 
           : null,
-      'createdAt': Timestamp.fromDate(createdAt),
+      'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt != null 
-          ? Timestamp.fromDate(updatedAt!) 
+          ? updatedAt!.toIso8601String() 
           : null,
       'notes': notes,
       'xpEarned': xpEarned,

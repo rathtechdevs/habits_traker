@@ -10,6 +10,8 @@ import '../../features/stats/views/stats_screen.dart';
 import '../../features/auth/viewmodels/auth_viewmodel.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
+import '../../features/habits/views/create_habit_screen.dart';
+import '../../models/habit_model.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authViewModelProvider);
@@ -19,22 +21,35 @@ final routerProvider = Provider<GoRouter>((ref) {
     debugLogDiagnostics: true,
     redirect: (context, state) {
       final isAuthenticated = authState.state == AuthState.authenticated;
-      final isSplashScreen = state.location == RouteConstants.splash;
-      final isAuthScreen = state.location == RouteConstants.login || 
-                           state.location == RouteConstants.signup;
+      final location = state.uri.toString();
+      final isSplashScreen = location == RouteConstants.splash;
+      final isAuthScreen = location == RouteConstants.login || 
+                           location == RouteConstants.signup;
       
+      debugPrint('GoRouter Redirect: location=$location, state=${authState.state}, isAuthenticated=$isAuthenticated');
+
       // Show splash screen while checking auth state
       if (authState.state == AuthState.initial && !isSplashScreen) {
+        debugPrint('Redirecting to splash (initial state)');
         return RouteConstants.splash;
+      }
+
+      // Redirect from splash to login/dashboard once auth state is determined
+      if (isSplashScreen && authState.state != AuthState.initial) {
+        final target = isAuthenticated ? RouteConstants.dashboard : RouteConstants.login;
+        debugPrint('Redirecting from splash to $target (state determined)');
+        return target;
       }
       
       // Redirect to login if not authenticated and not on auth screen
       if (!isAuthenticated && !isAuthScreen && !isSplashScreen) {
+        debugPrint('Redirecting to login (unauthenticated)');
         return RouteConstants.login;
       }
       
       // Redirect to dashboard if authenticated and on auth screen
       if (isAuthenticated && isAuthScreen) {
+        debugPrint('Redirecting to dashboard (authenticated)');
         return RouteConstants.dashboard;
       }
       
@@ -59,6 +74,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteConstants.signup,
         name: 'signup',
         builder: (context, state) => const SignupScreen(),
+      ),
+      
+      GoRoute(
+        path: RouteConstants.createHabit,
+        name: 'create-habit',
+        builder: (context, state) {
+          final habit = state.extra as HabitModel?;
+          return CreateHabitScreen(habit: habit);
+        },
       ),
       
       // Main App Routes (Bottom Navigation)
@@ -151,7 +175,7 @@ class MainNavigationScreen extends ConsumerWidget {
   }
 
   int _calculateSelectedIndex(BuildContext context) {
-    final location = GoRouterState.of(context).location;
+    final location = GoRouterState.of(context).uri.toString();
     
     if (location.startsWith(RouteConstants.dashboard)) return 0;
     if (location.startsWith(RouteConstants.habits)) return 1;

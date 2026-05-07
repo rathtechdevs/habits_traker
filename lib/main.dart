@@ -1,25 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
-import 'firebase_options.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/providers/router_provider.dart';
 import 'providers/habit_provider.dart';
 import 'providers/task_provider.dart';
-import 'services/notification_service.dart';
+// Import provider specific types
+import 'providers/habit_provider_mobile.dart';
+import 'providers/task_provider_mobile.dart';
+import 'services/web_notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Initialize Firebase only on non-web platforms
-  if (!kIsWeb) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    // Initialize notifications (only on mobile)
-    await NotificationService().initialize();
-  }
+  // Initialize web notification service
+  await WebNotificationService().initialize();
+  
+  // Firebase is disabled for web testing
+  debugPrint('Running NeuroHabit app in web mode (Firebase disabled)');
   
   runApp(
     const ProviderScope(
@@ -46,13 +44,15 @@ class _NeuroHabitAppState extends ConsumerState<NeuroHabitApp> {
 
   Future<void> _initializeData() async {
     try {
-      // Load habits and tasks from Firebase
-      await ref.read(habitProvider.notifier).loadHabits();
-      await ref.read(taskProvider.notifier).loadTasks();
+      // Firebase is disabled for web testing - skip data loading
+      if (kIsWeb) {
+        debugPrint('Web mode: Skipping Firebase data initialization');
+      } else {
+        // Mobile providers - would load from Firebase if available
+        debugPrint('Mobile mode: Firebase data initialization would happen here');
+      }
       
-      // Generate daily tasks if needed
-      await ref.read(taskProvider.notifier).generateDailyTasks();
-      
+      debugPrint('Main: Data initialization complete, setting _isInitialized = true');
       setState(() {
         _isInitialized = true;
       });

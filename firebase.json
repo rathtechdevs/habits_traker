@@ -1,1 +1,39 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"yahweh-cosmetics","appId":"1:750805201900:android:b4cc99274db5bbad35c6c9","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"yahweh-cosmetics","configurations":{"android":"1:750805201900:android:b4cc99274db5bbad35c6c9","ios":"1:750805201900:ios:904687922c72b49b35c6c9","macos":"1:750805201900:ios:904687922c72b49b35c6c9","web":"1:750805201900:web:7123b5096ca2851235c6c9","windows":"1:750805201900:web:52c9cbd27a3d40c035c6c9"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "yahweh-cosmetics",
+          "appId": "1:750805201900:android:b4cc99274db5bbad35c6c9",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "yahweh-cosmetics",
+          "configurations": {
+            "android": "1:750805201900:android:b4cc99274db5bbad35c6c9",
+            "ios": "1:750805201900:ios:904687922c72b49b35c6c9",
+            "macos": "1:750805201900:ios:904687922c72b49b35c6c9",
+            "web": "1:750805201900:web:7123b5096ca2851235c6c9",
+            "windows": "1:750805201900:web:52c9cbd27a3d40c035c6c9"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/utils/date_utils.dart' as date_utils;
 
 class AnalyticsModel {
@@ -38,10 +37,9 @@ class AnalyticsModel {
     required this.createdAt,
   });
 
-  factory AnalyticsModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  factory AnalyticsModel.fromMap(Map<String, dynamic> data) {
     return AnalyticsModel(
-      id: doc.id,
+      id: data['id'] ?? '',
       userId: data['userId'] ?? '',
       currentStreak: data['currentStreak'] ?? 0,
       bestStreak: data['bestStreak'] ?? 0,
@@ -55,8 +53,8 @@ class AnalyticsModel {
       weeklyCompletion: Map<String, int>.from(data['weeklyCompletion'] ?? {}),
       monthlyCompletion: Map<String, int>.from(data['monthlyCompletion'] ?? {}),
       achievements: List<String>.from(data['achievements'] ?? []),
-      lastUpdated: (data['lastUpdated'] as Timestamp).toDate(),
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      lastUpdated: DateTime.parse(data['lastUpdated']),
+      createdAt: DateTime.parse(data['createdAt']),
     );
   }
 
@@ -75,8 +73,8 @@ class AnalyticsModel {
       'weeklyCompletion': weeklyCompletion,
       'monthlyCompletion': monthlyCompletion,
       'achievements': achievements,
-      'lastUpdated': Timestamp.fromDate(lastUpdated),
-      'createdAt': Timestamp.fromDate(createdAt),
+      'lastUpdated': lastUpdated.toIso8601String(),
+      'createdAt': createdAt.toIso8601String(),
     };
   }
 
@@ -141,6 +139,27 @@ class AnalyticsModel {
       lastUpdated: DateTime.now(),
     );
   }
+
+  // Computed properties for analytics viewmodel
+  int get totalXP => totalXpEarned;
+  
+  int get longestStreak => bestStreak;
+  
+  int get habitsCompleted => totalTasksCompleted;
+  
+  int get tasksCompleted => totalTasksCompleted;
+  
+  double get levelProgress {
+    final xpForNextLevel = currentLevel * 100; // Simple progression
+    final xpInCurrentLevel = totalXpEarned % 100;
+    return xpInCurrentLevel / xpForNextLevel;
+  }
+  
+  int get nextLevelXP => currentLevel * 100;
+  
+  int get currentLevelXP => totalXpEarned % 100;
+  
+  List<String> get badges => achievements;
 
   /// Get weekly completion data for the current week
   Map<String, int> getCurrentWeekData() {

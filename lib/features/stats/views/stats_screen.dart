@@ -15,9 +15,10 @@ class StatsScreen extends ConsumerStatefulWidget {
 }
 
 class _StatsScreenState extends ConsumerState<StatsScreen>
-    with SingleTickerProviderStateMixin, TickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _animationController;
   late final TabController _tabController;
+  String _activeFilter = 'Week';
 
   @override
   void initState() {
@@ -42,6 +43,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
     final analyticsState = ref.watch(analyticsViewModelProvider);
     final performanceSummary = ref.watch(performanceSummaryProvider);
     final weeklyChartData = ref.watch(weeklyChartDataProvider);
+    final monthlyChartData = ref.watch(monthlyChartDataProvider);
+    final yearlyChartData = ref.watch(yearlyChartDataProvider);
     final achievementsProgress = ref.watch(achievementsProgressProvider);
     final motivationalInsights = ref.watch(motivationalInsightsProvider);
 
@@ -87,7 +90,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
                     controller: _tabController,
                     children: [
                       _buildOverviewTab(performanceSummary, motivationalInsights),
-                      _buildChartsTab(weeklyChartData),
+                      _buildChartsTab(weeklyChartData, monthlyChartData, yearlyChartData),
                       _buildAchievementsTab(achievementsProgress),
                     ],
                   ),
@@ -161,7 +164,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
       child: Column(
         children: [
           // Discipline Score
-          _buildDisciplineScore(summary['disciplineScore']?.toDouble() ?? 0.0),
+          _buildDisciplineScore((summary['disciplineScore'] as num?)?.toDouble() ?? 0.0),
           const SizedBox(height: 24),
           
           // Stats Grid
@@ -472,30 +475,95 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
     );
   }
 
-  Widget _buildChartsTab(List<Map<String, dynamic>> weeklyData) {
+  Widget _buildChartsTab(
+    List<Map<String, dynamic>> weeklyData,
+    List<Map<String, dynamic>> monthlyData,
+    List<Map<String, dynamic>> yearlyData,
+  ) {
+    List<Map<String, dynamic>> dataToUse;
+    double maxY;
+    Color barColor;
+    String title;
+
+    if (_activeFilter == 'Year') {
+      dataToUse = yearlyData;
+      maxY = 30;
+      barColor = AppTheme.accentColor;
+      title = 'Yearly Completion';
+    } else if (_activeFilter == 'Month') {
+      dataToUse = monthlyData;
+      maxY = 10;
+      barColor = AppTheme.secondaryColor;
+      title = 'Monthly Progress';
+    } else {
+      dataToUse = weeklyData;
+      maxY = 10;
+      barColor = AppTheme.primaryColor;
+      title = 'Weekly Progress';
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          // Weekly Progress Chart
-          _buildWeeklyChart(weeklyData),
+          _buildFilterButtons(),
+          _buildProgressChart(title, dataToUse, maxY, barColor),
           const SizedBox(height: 24),
-          
-          // Chart Placeholder for Monthly
           _buildMonthlyChartPlaceholder(),
         ],
       ),
     );
   }
 
-  Widget _buildWeeklyChart(List<Map<String, dynamic>> data) {
+  Widget _buildFilterButtons() {
+    final filters = ['Week', 'Month', 'Year'];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppTheme.cardColor.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppTheme.primaryColor.withOpacity(0.15),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: filters.map((filter) {
+          final isSelected = _activeFilter == filter;
+          return GestureDetector(
+            onTap: () => setState(() => _activeFilter = filter),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                gradient: isSelected
+                    ? const LinearGradient(colors: AppTheme.primaryGradient)
+                    : null,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                filter,
+                style: TextStyle(
+                  color: isSelected ? AppTheme.backgroundColor : AppTheme.primaryTextColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildProgressChart(String title, List<Map<String, dynamic>> data, double maxY, Color barColor) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.cardColor.withOpacity(0.8),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppTheme.primaryColor.withOpacity(0.2),
+          color: barColor.withOpacity(0.2),
           width: 1,
         ),
       ),
@@ -503,7 +571,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Weekly Progress',
+            title,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               color: AppTheme.primaryTextColor,
             ),
@@ -514,14 +582,14 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
             child: BarChart(
               BarChartData(
                 alignment: BarChartAlignment.spaceAround,
-                maxY: 10,
+                maxY: maxY,
                 barTouchData: BarTouchData(
                   touchTooltipData: BarTouchTooltipData(
-                    getTooltipColor: (_) => AppTheme.surfaceColor,
+                    tooltipBgColor: AppTheme.surfaceColor,
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                      final day = data[group.x.toInt()];
+                      final item = data[group.x.toInt()];
                       return BarTooltipItem(
-                        '${day['day']}\nCompleted: ${day['completed']}',
+                        '${item['day']}\nCompleted: ${item['completed']}',
                         const TextStyle(color: AppTheme.primaryTextColor),
                       );
                     },
@@ -533,12 +601,16 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
                     sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (value, meta) {
-                        if (value.toInt() < data.length) {
+                        final idx = value.toInt();
+                        if (idx >= 0 && idx < data.length) {
+                          if (data.length > 15 && idx % 5 != 0) {
+                            return const Text('');
+                          }
                           return Text(
-                            data[value.toInt()]['day'],
+                            data[idx]['day'],
                             style: const TextStyle(
                               color: AppTheme.secondaryTextColor,
-                              fontSize: 12,
+                              fontSize: 10,
                             ),
                           );
                         }
@@ -549,13 +621,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 40,
+                      reservedSize: 30,
                       getTitlesWidget: (value, meta) {
                         return Text(
                           value.toInt().toString(),
                           style: const TextStyle(
                             color: AppTheme.secondaryTextColor,
-                            fontSize: 12,
+                            fontSize: 11,
                           ),
                         );
                       },
@@ -570,11 +642,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
                     x: entry.key,
                     barRods: [
                       BarChartRodData(
-                        toY: entry.value['completed'].toDouble(),
-                        color: AppTheme.primaryColor,
-                        width: 16,
+                        toY: (entry.value['completed'] as num?)?.toDouble() ?? 0.0,
+                        color: barColor,
+                        width: data.length > 15 ? 6 : 16,
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(8),
+                          top: Radius.circular(4),
                         ),
                       ),
                     ],
@@ -653,8 +725,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
   }
 
   Widget _buildAchievementProgress(Map<String, dynamic> achievements) {
-    final totalAchievements = achievements.length;
-    final unlockedAchievements = achievements.values.where((unlocked) => unlocked as bool).length;
+    final totalAchievements = achievements.values.where((v) => v is bool).length;
+    final unlockedAchievements = achievements.values.where((v) => v is bool && v).length;
     final progress = totalAchievements > 0 ? unlockedAchievements / totalAchievements : 0.0;
 
     return Container(

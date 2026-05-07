@@ -1,11 +1,139 @@
+import 'dart:async';
+import 'dart:html' as html;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../services/auth_service.dart';
 import '../../../models/user_model.dart';
 import '../../../core/constants/app_constants.dart';
 
-// Provider for AuthService
-final authServiceProvider = Provider<AuthService>((ref) {
-  return AuthService();
+// Mock auth service for web testing
+class WebAuthService {
+  final _authStateController = StreamController<UserModel?>.broadcast();
+  bool _isAuthenticated = false;
+  UserModel? _user;
+
+  WebAuthService() {
+    _loadPersistedUser();
+  }
+
+  void _loadPersistedUser() {
+    try {
+      if (kIsWeb) {
+        final email = html.window.localStorage['auth_email'];
+        final name = html.window.localStorage['auth_name'];
+        if (email != null && name != null) {
+          _user = UserModel(
+            id: 'web-user-id',
+            email: email,
+            name: name,
+            createdAt: DateTime.now(),
+            lastActiveAt: DateTime.now(),
+          );
+          _isAuthenticated = true;
+          _authStateController.add(_user);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading persisted user: $e');
+    }
+  }
+
+  void _persistUser(String email, String name) {
+    try {
+      if (kIsWeb) {
+        html.window.localStorage['auth_email'] = email;
+        html.window.localStorage['auth_name'] = name;
+      }
+    } catch (e) {
+      debugPrint('Error persisting user: $e');
+    }
+  }
+
+  void _clearPersistedUser() {
+    try {
+      if (kIsWeb) {
+        html.window.localStorage.remove('auth_email');
+        html.window.localStorage.remove('auth_name');
+      }
+    } catch (e) {
+      debugPrint('Error clearing persisted user: $e');
+    }
+  }
+
+  // Stream to listen to auth state changes
+  Stream<UserModel?> get authStateChanges {
+    Timer.run(() => _authStateController.add(_user));
+    return _authStateController.stream;
+  }
+
+  // Get current user
+  UserModel? get currentUser => _user;
+
+  // Get user ID
+  String? get userId => _user?.id;
+
+  // Check if user is authenticated
+  bool get isAuthenticated => _isAuthenticated;
+
+  /// Mock sign in
+  Future<UserModel> signInWithEmailAndPassword(String email, String password) async {
+    await Future.delayed(const Duration(seconds: 1));
+    _user = UserModel(
+      id: 'web-user-id',
+      email: email,
+      name: email.split('@').first,
+      createdAt: DateTime.now(),
+      lastActiveAt: DateTime.now(),
+    );
+    _isAuthenticated = true;
+    _persistUser(email, _user!.name);
+    _authStateController.add(_user);
+    return _user!;
+  }
+
+  /// Mock sign up
+  Future<UserModel> signUp(String email, String password, String displayName) async {
+    await Future.delayed(const Duration(seconds: 1));
+    _user = UserModel(
+      id: 'web-user-id',
+      email: email,
+      name: displayName,
+      createdAt: DateTime.now(),
+      lastActiveAt: DateTime.now(),
+    );
+    _isAuthenticated = true;
+    _persistUser(email, displayName);
+    _authStateController.add(_user);
+    return _user!;
+  }
+
+  /// Mock sign out
+  Future<void> signOut() async {
+    _user = null;
+    _isAuthenticated = false;
+    _clearPersistedUser();
+    _authStateController.add(null);
+  }
+
+  /// Mock Google sign in
+  Future<UserModel> signInWithGoogle() async {
+    await Future.delayed(const Duration(seconds: 1));
+    _user = UserModel(
+      id: 'web-google-user-id',
+      email: 'webuser@gmail.com',
+      name: 'Web Google User',
+      createdAt: DateTime.now(),
+      lastActiveAt: DateTime.now(),
+    );
+    _isAuthenticated = true;
+    _persistUser(_user!.email, _user!.name);
+    _authStateController.add(_user);
+    return _user!;
+  }
+}
+
+// Provider for WebAuthService
+final authServiceProvider = Provider<WebAuthService>((ref) {
+  return WebAuthService();
 });
 
 // Auth state enum
@@ -49,42 +177,30 @@ final authViewModelProvider = StateNotifierProvider<AuthViewModel, AuthViewModel
 });
 
 class AuthViewModel extends StateNotifier<AuthViewModelState> {
-  final AuthService _authService;
+  final WebAuthService _authService;
 
-  AuthViewModel(this._authService) : super(const AuthViewModelState()) {
+  AuthViewModel(this._authService) : super(
+    AuthViewModelState(
+      state: _authService.isAuthenticated ? AuthState.authenticated : AuthState.unauthenticated,
+      user: _authService.currentUser,
+    ),
+  ) {
     // Listen to auth state changes
     _authService.authStateChanges.listen((user) {
+      debugPrint('AuthViewModel: authStateChanges emitted user=$user');
       if (user != null) {
-        _loadUserData();
+        state = state.copyWith(
+          state: AuthState.authenticated,
+          user: user,
+        );
       } else {
         state = state.copyWith(
           state: AuthState.unauthenticated,
           user: null,
         );
       }
+      debugPrint('AuthViewModel: state updated to ${state.state}');
     });
-  }
-
-  // Load user data
-  Future<void> _loadUserData() async {
-    try {
-      state = state.copyWith(state: AuthState.loading);
-      
-      if (_authService.userId != null) {
-        final userData = await _authService.getUserDataStream(_authService.userId!).first;
-        state = state.copyWith(
-          state: AuthState.authenticated,
-          user: userData,
-        );
-      } else {
-        state = state.copyWith(state: AuthState.unauthenticated);
-      }
-    } catch (e) {
-      state = state.copyWith(
-        state: AuthState.error,
-        errorMessage: ErrorMessages.genericError,
-      );
-    }
   }
 
   // Sign in with email and password
@@ -115,11 +231,7 @@ class AuthViewModel extends StateNotifier<AuthViewModelState> {
     try {
       state = state.copyWith(state: AuthState.loading);
       
-      final user = await _authService.registerWithEmailAndPassword(
-        email: email,
-        password: password,
-        name: name,
-      );
+      final user = await _authService.signUp(email, password, name);
       
       state = state.copyWith(
         state: AuthState.authenticated,
@@ -168,40 +280,6 @@ class AuthViewModel extends StateNotifier<AuthViewModelState> {
     }
   }
 
-  // Reset password
-  Future<void> resetPassword(String email) async {
-    try {
-      state = state.copyWith(state: AuthState.loading);
-      
-      await _authService.resetPassword(email);
-      
-      state = state.copyWith(state: AuthState.initial);
-    } catch (e) {
-      state = state.copyWith(
-        state: AuthState.error,
-        errorMessage: e.toString(),
-      );
-    }
-  }
-
-  // Update user profile
-  Future<void> updateProfile({
-    String? name,
-    String? photoUrl,
-  }) async {
-    try {
-      await _authService.updateProfile(name: name, photoUrl: photoUrl);
-      
-      // Reload user data
-      await _loadUserData();
-    } catch (e) {
-      state = state.copyWith(
-        state: AuthState.error,
-        errorMessage: e.toString(),
-      );
-    }
-  }
-
   // Clear error state
   void clearError() {
     state = state.copyWith(
@@ -223,16 +301,10 @@ class AuthViewModel extends StateNotifier<AuthViewModelState> {
   bool get isLoading => state.state == AuthState.loading;
 }
 
-// Stream provider for user data
+// Stream provider for user data (simplified for web)
 final userStreamProvider = StreamProvider<UserModel?>((ref) {
   final authService = ref.watch(authServiceProvider);
-  final userId = authService.userId;
-  
-  if (userId != null) {
-    return authService.getUserDataStream(userId);
-  }
-  
-  return Stream.value(null);
+  return authService.authStateChanges;
 });
 
 // Provider for current user
