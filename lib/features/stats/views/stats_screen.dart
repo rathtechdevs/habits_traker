@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../viewmodels/analytics_viewmodel.dart';
+import '../viewmodels/behavior_analysis_viewmodel.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../widgets/neon_button.dart';
 import 'tech_tree_screen.dart';
 import 'shop_screen.dart';
+import '../../social/views/cyber_dueling_screen.dart';
 
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
@@ -207,8 +209,16 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
           _buildDisciplineScore((summary['disciplineScore'] as num?)?.toDouble() ?? 0.0),
           const SizedBox(height: 24),
           
+          // Neural Mesh Duel Launcher
+          _buildDuelLauncherBanner(),
+          const SizedBox(height: 24),
+          
           // Stats Grid
           _buildStatsGrid(summary),
+          const SizedBox(height: 24),
+
+          // FRIDAY Behavior Recon Card
+          _buildBehaviorAnalysisCard(),
           const SizedBox(height: 24),
           
           // Motivational Message
@@ -221,6 +231,241 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
       ),
     );
   }
+
+  Widget _buildDuelLauncherBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B0C2B),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.vaporwavePrimary.withOpacity(0.3)),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.vaporwavePrimary.withOpacity(0.1),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: const BoxDecoration(
+              color: Colors.white10,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.radar, color: AppTheme.vaporwavePrimary, size: 28),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'NEURAL MESH DUELING',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 1),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Challenge active neural nodes & double N-Credits',
+                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const CyberDuelingScreen()),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.vaporwavePrimary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            child: const Text('ENGAGE', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 11)),
+          ),
+        ],
+      ),
+    ).animate(onPlay: (c) => c.repeat(reverse: true)).shimmer(duration: 3.seconds);
+  }
+
+  Widget _buildBehaviorAnalysisCard() {
+    final behaviorState = ref.watch(behaviorAnalysisViewModelProvider);
+
+    if (behaviorState.isLoading) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppTheme.cardColor.withOpacity(0.8),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.vaporwaveSecondary.withOpacity(0.15)),
+        ),
+        child: const Center(
+          child: CircularProgressIndicator(color: AppTheme.vaporwaveSecondary),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B0C2B), // Deep glassmorphic purple
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppTheme.vaporwaveSecondary.withOpacity(0.25),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.vaporwaveSecondary.withOpacity(0.05),
+            blurRadius: 15,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.psychology, color: AppTheme.vaporwavePrimary, size: 24),
+              const SizedBox(width: 10),
+              Text(
+                'FRIDAY BEHAVIOR RECON',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                  fontSize: 16,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.refresh, color: AppTheme.vaporwaveSecondary, size: 18),
+                onPressed: () => ref.read(behaviorAnalysisViewModelProvider.notifier).analyzeBehavior(),
+              ),
+            ],
+          ),
+          const Divider(color: Colors.white12, height: 24),
+          
+          // Metrics Row
+          Row(
+            children: [
+              // Procrastination Index
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'PROCRASTINATION',
+                      style: TextStyle(color: AppTheme.secondaryTextColor, fontSize: 10, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: behaviorState.procrastinationIndex,
+                        backgroundColor: Colors.white10,
+                        valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.vaporwavePrimary),
+                        minHeight: 6,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${(behaviorState.procrastinationIndex * 100).toInt()}% Delay Rate',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              // Burnout Risk
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'BURNOUT RISK',
+                      style: TextStyle(color: AppTheme.secondaryTextColor, fontSize: 10, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: behaviorState.burnoutRisk,
+                        backgroundColor: Colors.white10,
+                        valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.vaporwaveSecondary),
+                        minHeight: 6,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${(behaviorState.burnoutRisk * 100).toInt()}% Risk Score',
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Peak and Weak indicators
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.wb_sunny_outlined, color: Colors.amber, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Peak Window: ${behaviorState.peakPerformanceHour.toString().padLeft(2, '0')}:00',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  const Icon(Icons.bolt, color: AppTheme.errorColor, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Weak Energy: ${behaviorState.weakDay}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const Divider(color: Colors.white12, height: 24),
+
+          // AI Recommendations list
+          const Text(
+            'ADAPTIVE INTELLIGENCE INSIGHTS',
+            style: TextStyle(color: AppTheme.vaporwaveSecondary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1),
+          ),
+          const SizedBox(height: 8),
+          ...behaviorState.recommendations.map((rec) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('⚡ ', style: TextStyle(color: AppTheme.vaporwavePrimary, fontSize: 12)),
+                Expanded(
+                  child: Text(
+                    rec,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.3),
+                  ),
+                ),
+              ],
+            ),
+          )),
+        ],
+      ),
+    ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1);
+  }
+
 
   Widget _buildDisciplineScore(double score) {
     return Container(

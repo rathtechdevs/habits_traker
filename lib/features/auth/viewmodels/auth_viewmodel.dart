@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:html' as html;
+import '../../../services/mock_html.dart' if (dart.library.html) 'dart:html' as html;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/user_model.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../services/firestore_service.dart';
 
 // Mock auth service for web testing
 class WebAuthService {
@@ -291,6 +292,9 @@ class AuthViewModel extends StateNotifier<AuthViewModelState> {
   // Update user state manually
   void updateUser(UserModel updatedUser) {
     state = state.copyWith(user: updatedUser);
+    // Save user data to persistence
+    final firestoreService = FirestoreService();
+    firestoreService.saveUser(updatedUser);
   }
 
   // Award XP and handle N-Credits level up bonus

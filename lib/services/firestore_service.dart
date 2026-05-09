@@ -1,10 +1,5 @@
 import 'dart:async';
-import '../models/habit_model.dart';
-import '../models/task_model.dart';
-import '../models/user_model.dart';
-import '../models/analytics_model.dart';
-
-import 'dart:async';
+import 'mock_html.dart' if (dart.library.html) 'dart:html' as html;
 import 'package:flutter/material.dart';
 import '../models/habit_model.dart';
 import '../models/task_model.dart';
@@ -246,10 +241,63 @@ class FirestoreService {
   // User
   Future<void> saveUser(UserModel user) async {
     await Future.delayed(const Duration(milliseconds: 100));
+    // In web mode, persist user data to localStorage
+    if (currentUserId == 'web-user-id') {
+      _persistUserData(user);
+    }
   }
 
   Future<UserModel?> getUser(String userId) async {
+    // In web mode, load user data from localStorage
+    if (currentUserId == 'web-user-id') {
+      return _loadPersistedUserData();
+    }
     return null;
+  }
+
+  void _persistUserData(UserModel user) {
+    try {
+      html.window.localStorage['user_credits'] = user.credits.toString();
+      html.window.localStorage['user_level'] = user.level.toString();
+      html.window.localStorage['user_xp'] = user.xp.toString();
+      html.window.localStorage['user_totalXp'] = user.totalXp.toString();
+      html.window.localStorage['user_unlockedNodes'] = user.unlockedNodes.join(',');
+      html.window.localStorage['user_activeAugments'] = user.activeAugments.join(',');
+    } catch (e) {
+      debugPrint('Error persisting user data: $e');
+    }
+  }
+
+  UserModel? _loadPersistedUserData() {
+    try {
+      final credits = html.window.localStorage['user_credits'];
+      final level = html.window.localStorage['user_level'];
+      final xp = html.window.localStorage['user_xp'];
+      final totalXp = html.window.localStorage['user_totalXp'];
+      final unlockedNodes = html.window.localStorage['user_unlockedNodes'];
+      final activeAugments = html.window.localStorage['user_activeAugments'];
+
+      return UserModel.fromMap({
+        'id': 'web-user-id',
+        'email': html.window.localStorage['auth_email'] ?? 'user@example.com',
+        'name': html.window.localStorage['auth_name'] ?? 'User',
+        'level': int.tryParse(level ?? '1') ?? 1,
+        'xp': int.tryParse(xp ?? '0') ?? 0,
+        'totalXp': int.tryParse(totalXp ?? '0') ?? 0,
+        'createdAt': DateTime.now().toIso8601String(),
+        'lastActiveAt': DateTime.now().toIso8601String(),
+        'achievements': [],
+        'preferences': {},
+        'notificationsEnabled': true,
+        'credits': int.tryParse(credits ?? '100') ?? 100,
+        'unlockedNodes': unlockedNodes?.split(',') ?? [],
+        'activeAugments': activeAugments?.split(',') ?? [],
+        'boosterExpiresAt': null,
+      });
+    } catch (e) {
+      debugPrint('Error loading user data: $e');
+      return null;
+    }
   }
 
   // Analytics

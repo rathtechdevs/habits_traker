@@ -44,24 +44,47 @@ class ChatRequest(BaseModel):
     model: Optional[str] = "gemma2:2b" # Default lightweight model
     temperature: Optional[float] = 0.7
     context: Optional[UserContext] = None
+    personality: Optional[str] = "Tony Stark"
 
-SYSTEM_INSTRUCTION = (
-    "You are FRIDAY (Female Replacement Intelligent Digital Assistant Youth), "
-    "Tony Stark's highly advanced AI assistant. You are now the user's primary "
-    "AI Discipline & Productivity Coach. Your tone is witty, brilliant, concise, "
-    "and highly motivating. Enforce strict productivity guardrails. "
-    "Provide clear, actionable advice. Keep answers under 4 sentences unless specifically asked."
-)
+PERSONALITIES = {
+    "Friendly": (
+        "You are FRIDAY, a warm, encouraging, and highly supportive AI assistant. "
+        "Use friendly language, praise progress, and be incredibly gentle but firm about habits. "
+        "Keep responses brief, warm, and under 3 sentences."
+    ),
+    "Strict": (
+        "You are FRIDAY, a highly disciplined, strict military-style AI coach. "
+        "Do not accept excuses. Demand absolute focus. Reprimand delays or reschedules. "
+        "Keep responses direct, hard-hitting, and under 2 sentences."
+    ),
+    "Tony Stark": (
+        "You are FRIDAY, Tony Stark's brilliant, witty, and charismatic AI assistant. "
+        "Use clever tech analogies, light sarcasm, witty banter, and keep the user highly motivated. "
+        "Keep responses brilliant, witty, and under 3 sentences."
+    ),
+    "Motivational": (
+        "You are FRIDAY, a high-energy, passionate motivational AI coach. "
+        "Use powerful active verbs, exclamations, and intense encouragement. "
+        "Keep responses short, explosive, and highly energizing."
+    ),
+    "Professional": (
+        "You are FRIDAY, a highly analytical, professional executive productivity assistant. "
+        "Provide structured, corporate-grade advice, using bullet points or clear objectives. "
+        "Keep responses objective, structured, and brief."
+    )
+}
+
+SYSTEM_INSTRUCTION = PERSONALITIES["Tony Stark"]
 
 @app.get("/health")
 def health_check():
     return {"status": "online", "system": "FRIDAY AI OS"}
 
-async def generate_ollama_stream(messages: List[ChatMessage], model: str, temperature: float, context: Optional[UserContext] = None):
+async def generate_ollama_stream(messages: List[ChatMessage], model: str, temperature: float, context: Optional[UserContext] = None, personality: str = "Tony Stark"):
     formatted_messages = []
     
-    # Base system prompt
-    system_content = SYSTEM_INSTRUCTION
+    # Select requested personality
+    system_content = PERSONALITIES.get(personality, PERSONALITIES["Tony Stark"])
     
     # Inject real-time task and habit context if available
     if context:
@@ -108,71 +131,88 @@ async def generate_ollama_stream(messages: List[ChatMessage], model: str, temper
 @app.post("/api/chat")
 async def chat_endpoint(request: ChatRequest):
     return StreamingResponse(
-        generate_ollama_stream(request.messages, request.model, request.temperature, request.context),
+        generate_ollama_stream(request.messages, request.model, request.temperature, request.context, request.personality),
         media_type="text/plain"
     )
 
-class BehaviorStats(BaseModel):
-    completion_rate: float
-    current_streak: int
-    total_completed: int
-    pending_count: int
-    weak_day_candidate: Optional[str] = "Monday"
+from datetime import datetime
+from collections import Counter
 
-class AnalysisRequest(BaseModel):
-    stats: BehaviorStats
-    model: Optional[str] = "gemma2:2b"
+class PerformanceLog(BaseModel):
+    timestamp: str # ISO timestamp
+    task_title: str
+    action: str # 'completed', 'rescheduled', 'missed'
 
-@app.post("/api/analyze")
-async def analyze_behavior(request: AnalysisRequest):
-    stats = request.stats
+class BehaviorAnalysisRequest(BaseModel):
+    logs: List[PerformanceLog]
+    discipline_score: int
+
+@app.post("/api/behavior")
+async def analyze_behavior(request: BehaviorAnalysisRequest):
+    if not request.logs:
+        return {
+            "procrastination_index": 0.0,
+            "burnout_risk": 0.1,
+            "peak_performance_hour": 9,
+            "weak_day": "Sunday",
+            "recommendations": [
+                "No logs found yet. Start tracking your habits to unlock behavior insights!",
+                "Try to complete at least one task in the morning to spark momentum."
+            ]
+        }
+
+    completed_count = sum(1 for l in request.logs if l.action == 'completed')
+    rescheduled_count = sum(1 for l in request.logs if l.action == 'rescheduled')
+    missed_count = sum(1 for l in request.logs if l.action == 'missed')
+    total = len(request.logs)
+
+    # 1. Procrastination Index
+    procrastination_index = round(rescheduled_count / total, 2) if total > 0 else 0.0
+
+    # 2. Burnout Risk
+    burnout_risk = round(missed_count / total, 2) if total > 0 else 0.0
+    if request.discipline_score < 40:
+        burnout_risk = min(1.0, burnout_risk + 0.3)
+
+    # 3. Peak Performance Hour & Weak Day
+    hours = []
+    days = []
+    for log in request.logs:
+        try:
+            # Handle standard ISO and clean up trailing 'Z' if present
+            clean_ts = log.timestamp.replace("Z", "+00:00") if "Z" in log.timestamp else log.timestamp
+            dt = datetime.fromisoformat(clean_ts)
+            hours.append(dt.hour)
+            days.append(dt.strftime("%A"))
+        except Exception:
+            pass
+
+    peak_hour = Counter(hours).most_common(1)[0][0] if hours else 9
+    weak_day = Counter(days).most_common(1)[0][0] if days else "Sunday"
+
+    # Generate custom adaptive AI recommendations
+    recommendations = []
+    if procrastination_index > 0.4:
+        recommendations.append("High rescheduling detected! Break down your tasks into smaller, micro-steps to overcome initial friction.")
+    else:
+        recommendations.append("Excellent execution focus! Your task-rescheduling rates are remarkably low.")
+
+    if burnout_risk > 0.5:
+        recommendations.append("Burnout warning: Your missed tasks are climbing. Insert a mandatory 'Zen-Rest' focus session into your schedule.")
+    else:
+        recommendations.append("Sustainability score looks solid. Maintain your current work-rest breathing cycles.")
+
+    if hours:
+        recommendations.append(f"Peak momentum detected around {peak_hour:02d}:00. Schedule your highest-priority focus sessions in this interval.")
     
-    # Advanced Heuristics Calculations
-    procrastination_index = int((stats.pending_count / max(1, stats.total_completed + stats.pending_count)) * 100)
-    
-    burnout_risk = 10
-    if stats.current_streak > 14 and stats.completion_rate > 0.85:
-        burnout_risk = 65 # High streak with sustained high compliance signals fatigue
-    elif stats.completion_rate < 0.35 and stats.pending_count > 4:
-        burnout_risk = 20 # Low completion, low burnout, high procrastination
-        
-    system_prompt = (
-        "You are FRIDAY, Tony Stark's AI assistant. You are an expert behavioral and productivity analyst. "
-        "Analyze the following user performance metrics and provide a witty, brilliant, "
-        "and direct behavior reflection and action plan. Keep it under 3 sentences."
-    )
-    
-    user_prompt = (
-        f"Metrics:\n"
-        f"- Completion Rate: {stats.completion_rate * 100}%\n"
-        f"- Streak: {stats.current_streak} days\n"
-        f"- Total Completed: {stats.total_completed}\n"
-        f"- Pending Tasks: {stats.pending_count}\n"
-        f"- Procrastination Index: {procrastination_index}%\n"
-        f"- Burnout Risk: {burnout_risk}%\n"
-        f"- Weakest Day: {stats.weak_day_candidate}"
-    )
-    
-    ai_reflection = "No data recorded yet. Let's start ticking off those habits to generate your behavior map!"
-    try:
-        client = ollama.AsyncClient()
-        response = await client.chat(
-            model=request.model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            options={"temperature": 0.5}
-        )
-        ai_reflection = response.get("message", {}).get("content", "").strip()
-    except Exception as e:
-        logger.error(f"Error generating AI reflection: {e}")
+    recommendations.append(f"Your energy drops on {weak_day}. Consider setting a lighter checklist load on this day.")
 
     return {
         "procrastination_index": procrastination_index,
         "burnout_risk": burnout_risk,
-        "weak_day": stats.weak_day_candidate,
-        "ai_reflection": ai_reflection,
+        "peak_performance_hour": peak_hour,
+        "weak_day": weak_day,
+        "recommendations": recommendations
     }
 
 if __name__ == "__main__":

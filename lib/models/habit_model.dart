@@ -7,7 +7,7 @@ enum HabitDifficulty {
   hard('Hard', 30);
 
   const HabitDifficulty(this.displayName, this.xpValue);
-  
+
   final String displayName;
   final int xpValue;
 
@@ -72,8 +72,8 @@ class HabitModel {
       color: Color(data['color'] ?? 0xFF00FFFF),
       isActive: data['isActive'] ?? true,
       createdAt: DateTime.parse(data['createdAt']),
-      updatedAt: data['updatedAt'] != null 
-          ? DateTime.parse(data['updatedAt']) 
+      updatedAt: data['updatedAt'] != null
+          ? DateTime.parse(data['updatedAt'])
           : null,
       streak: data['streak'] ?? 0,
       bestStreak: data['bestStreak'] ?? 0,
@@ -103,8 +103,8 @@ class HabitModel {
       'streak': streak,
       'bestStreak': bestStreak,
       'totalCompletions': totalCompletions,
-      'lastCompletedAt': lastCompletedAt != null 
-          ? lastCompletedAt!.toIso8601String() 
+      'lastCompletedAt': lastCompletedAt != null
+          ? lastCompletedAt!.toIso8601String()
           : null,
     };
   }
@@ -150,15 +150,15 @@ class HabitModel {
   // Computed properties
   bool get isCompletedToday {
     if (lastCompletedAt == null) return false;
-    
+
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final completedDate = DateTime(
-      lastCompletedAt!.year, 
-      lastCompletedAt!.month, 
-      lastCompletedAt!.day
+      lastCompletedAt!.year,
+      lastCompletedAt!.month,
+      lastCompletedAt!.day,
     );
-    
+
     return completedDate.isAtSameMomentAs(today);
   }
 
@@ -217,19 +217,29 @@ class HabitModel {
   }
 
   /// Mark habit as completed and update streak
-  HabitModel markCompleted() {
+  /// graceHours: If > 0, allows streak continuation even if missed by this many hours
+  HabitModel markCompleted({int graceHours = 0}) {
     final now = DateTime.now();
     int newStreak = streak;
     int newBestStreak = bestStreak;
-    
+
     // Check if last completion was yesterday to continue streak
     if (lastCompletedAt != null) {
       final yesterday = now.subtract(const Duration(days: 1));
+      final graceBoundary = now.subtract(Duration(hours: graceHours));
+
       if (DateUtils.isSameDay(lastCompletedAt!, yesterday)) {
+        // Completed yesterday - continue streak
         newStreak++;
       } else if (!DateUtils.isSameDay(lastCompletedAt!, now)) {
-        // Reset streak if missed a day
-        newStreak = 1;
+        // Missed a day, but check if within grace period
+        if (lastCompletedAt!.isAfter(graceBoundary)) {
+          // Within grace period - continue streak
+          newStreak++;
+        } else {
+          // Reset streak if missed a day
+          newStreak = 1;
+        }
       }
     } else {
       newStreak = 1;
@@ -249,21 +259,26 @@ class HabitModel {
   }
 
   /// Get completion rate for a date range
-  double getCompletionRate(List<DateTime> completedDates, List<DateTime> dateRange) {
+  double getCompletionRate(
+    List<DateTime> completedDates,
+    List<DateTime> dateRange,
+  ) {
     if (dateRange.isEmpty) return 0.0;
-    
+
     int scheduledCount = 0;
     int completedCount = 0;
-    
+
     for (DateTime date in dateRange) {
       if (isScheduledForDay(date)) {
         scheduledCount++;
-        if (completedDates.any((completedDate) => DateUtils.isSameDay(completedDate, date))) {
+        if (completedDates.any(
+          (completedDate) => DateUtils.isSameDay(completedDate, date),
+        )) {
           completedCount++;
         }
       }
     }
-    
+
     return scheduledCount > 0 ? completedCount / scheduledCount : 0.0;
   }
 
@@ -274,7 +289,10 @@ class HabitModel {
 
   /// Set selected days from strings
   HabitModel setSelectedDaysFromStrings(List<String> dayNames) {
-    final dayIndices = dayNames.map((day) => DateUtils.getDayIndex(day)).where((index) => index > 0).toList();
+    final dayIndices = dayNames
+        .map((day) => DateUtils.getDayIndex(day))
+        .where((index) => index > 0)
+        .toList();
     return copyWith(selectedDays: dayIndices);
   }
 
@@ -297,17 +315,33 @@ class HabitModel {
 class DateUtils {
   static bool isSameDay(DateTime date1, DateTime date2) {
     return date1.year == date2.year &&
-           date1.month == date2.month &&
-           date1.day == date2.day;
+        date1.month == date2.month &&
+        date1.day == date2.day;
   }
-  
+
   static String getDayName(int dayIndex) {
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
     return days[dayIndex - 1];
   }
-  
+
   static int getDayIndex(String dayName) {
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
     return days.indexOf(dayName) + 1;
   }
 }

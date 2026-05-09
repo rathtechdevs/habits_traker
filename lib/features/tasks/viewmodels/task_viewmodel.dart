@@ -7,6 +7,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_utils.dart' as date_utils;
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../habits/viewmodels/habit_viewmodel.dart';
+import '../../../providers/weekly_challenge_provider.dart';
 
 // Provider for FirestoreService
 final firestoreServiceProvider = Provider<FirestoreService>((ref) {
@@ -42,63 +43,85 @@ class TaskViewModelState {
   bool get isLoading => state == TaskState.loading;
 
   // Computed properties
-  List<TaskModel> get completedTodayTasks => 
+  List<TaskModel> get completedTodayTasks =>
       todayTasks.where((task) => task.completed).toList();
-  
-  List<TaskModel> get pendingTodayTasks => 
+
+  List<TaskModel> get pendingTodayTasks =>
       todayTasks.where((task) => !task.completed).toList();
-  
+
   List<TaskModel> get overdueTasks {
     final now = DateTime.now();
-    return todayTasks.where((task) => 
-        !task.completed && task.dueDate.isBefore(now)).toList();
+    return todayTasks
+        .where((task) => !task.completed && task.dueDate.isBefore(now))
+        .toList();
   }
-  
+
   double get todayCompletionRate {
     if (todayTasks.isEmpty) return 0.0;
     return completedTodayTasks.length / todayTasks.length;
   }
-  
+
   int get todayXPEarned {
-    return completedTodayTasks.fold(0, (sum, task) => sum + task.xpValue) as int;
+    return completedTodayTasks.fold(0, (sum, task) => sum + task.xpValue)
+        as int;
   }
 
   // Methods for analytics
   Map<String, dynamic> getWeeklyStats() {
     final now = DateTime.now();
     final weekStart = now.subtract(Duration(days: now.weekday - 1));
-    final weekTasks = allTasks.where((task) => 
-        task.date.isAfter(weekStart.subtract(const Duration(days: 1)))).toList();
-    
+    final weekTasks = allTasks
+        .where(
+          (task) =>
+              task.date.isAfter(weekStart.subtract(const Duration(days: 1))),
+        )
+        .toList();
+
     return {
       'total': weekTasks.length,
       'completed': weekTasks.where((t) => t.completed).length,
-      'xp': weekTasks.where((t) => t.completed).fold(0, (sum, t) => sum + t.xpValue) as int,
+      'xp':
+          weekTasks
+                  .where((t) => t.completed)
+                  .fold(0, (sum, t) => sum + t.xpValue)
+              as int,
     };
   }
-  
+
   Map<String, dynamic> getMonthlyStats() {
     final now = DateTime.now();
     final monthStart = DateTime(now.year, now.month, 1);
-    final monthTasks = allTasks.where((task) => 
-        task.date.isAfter(monthStart.subtract(const Duration(days: 1)))).toList();
-    
+    final monthTasks = allTasks
+        .where(
+          (task) =>
+              task.date.isAfter(monthStart.subtract(const Duration(days: 1))),
+        )
+        .toList();
+
     return {
       'total': monthTasks.length,
       'completed': monthTasks.where((t) => t.completed).length,
-      'xp': monthTasks.where((t) => t.completed).fold(0, (sum, t) => sum + t.xpValue) as int,
+      'xp':
+          monthTasks
+                  .where((t) => t.completed)
+                  .fold(0, (sum, t) => sum + t.xpValue)
+              as int,
     };
   }
-  
+
   List<Map<String, dynamic>> getLast7DaysData() {
     final now = DateTime.now();
     return List.generate(7, (index) {
       final date = now.subtract(Duration(days: 6 - index));
-      final dayTasks = allTasks.where((task) => 
-          task.date.year == date.year && 
-          task.date.month == date.month && 
-          task.date.day == date.day).toList();
-      
+      final dayTasks = allTasks
+          .where(
+            (task) =>
+                task.date.year == date.year &&
+                task.date.month == date.month &&
+                task.date.day == date.day,
+          )
+          .toList();
+
       return {
         'date': date,
         'total': dayTasks.length,
@@ -123,16 +146,18 @@ class TaskViewModelState {
 }
 
 // Task viewmodel provider
-final taskViewModelProvider = StateNotifierProvider<TaskViewModel, TaskViewModelState>((ref) {
-  final firestoreService = ref.watch(firestoreServiceProvider);
-  return TaskViewModel(firestoreService, ref);
-});
+final taskViewModelProvider =
+    StateNotifierProvider<TaskViewModel, TaskViewModelState>((ref) {
+      final firestoreService = ref.watch(firestoreServiceProvider);
+      return TaskViewModel(firestoreService, ref);
+    });
 
 class TaskViewModel extends StateNotifier<TaskViewModelState> {
   final FirestoreService _firestoreService;
   final Ref _ref;
 
-  TaskViewModel(this._firestoreService, this._ref) : super(const TaskViewModelState()) {
+  TaskViewModel(this._firestoreService, this._ref)
+    : super(const TaskViewModelState()) {
     _loadTasks();
   }
 
@@ -140,25 +165,21 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
   Future<void> _loadTasks() async {
     try {
       state = state.copyWith(state: TaskState.loading);
-      
+
       // Load today's tasks
       _firestoreService.getTodayTasks().listen((todayTasks) {
-        state = state.copyWith(
-          state: TaskState.loaded,
-          todayTasks: todayTasks,
-        );
+        state = state.copyWith(state: TaskState.loaded, todayTasks: todayTasks);
       });
-      
+
       // Load all tasks for the current month
       final now = DateTime.now();
       final startOfMonth = DateTime(now.year, now.month, 1);
       final endOfMonth = DateTime(now.year, now.month + 1, 0);
-      
-      _firestoreService.getTasksForDateRange(startOfMonth, endOfMonth).listen((allTasks) {
-        state = state.copyWith(
-          state: TaskState.loaded,
-          allTasks: allTasks,
-        );
+
+      _firestoreService.getTasksForDateRange(startOfMonth, endOfMonth).listen((
+        allTasks,
+      ) {
+        state = state.copyWith(state: TaskState.loaded, allTasks: allTasks);
       });
     } catch (e) {
       state = state.copyWith(
@@ -168,16 +189,63 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
     }
   }
 
+  // Award daily streak maintenance bonus
+  Future<void> awardDailyStreakBonus() async {
+    try {
+      final user = _ref.read(currentUserProvider);
+      if (user == null) return;
+
+      final habitState = _ref.read(habitViewModelProvider);
+
+      // Calculate total active streaks
+      final activeStreaks = habitState.habits
+          .where((h) => h.streak > 0 && h.isCompletedToday)
+          .length;
+
+      if (activeStreaks == 0) return;
+
+      // Award +5 credits per active streak (capped at +50 daily)
+      final streakCredits = (activeStreaks * 5).clamp(0, 50);
+
+      _ref.read(authViewModelProvider.notifier).addCredits(streakCredits);
+
+      debugPrint(
+        'Awarded $streakCredits N-Credits for maintaining $activeStreaks streaks',
+      );
+
+      // Check for perfect day bonus
+      _checkAndAwardPerfectDayBonus();
+    } catch (e) {
+      debugPrint('Error awarding streak bonus: $e');
+    }
+  }
+
+  // Check if user had a perfect day and award bonus
+  void _checkAndAwardPerfectDayBonus() {
+    try {
+      if (state.todayTasks.isEmpty) return;
+
+      final completionRate = todayCompletionRate;
+      if (completionRate >= 1.0) {
+        // Perfect day! Award +50 N-Credits
+        _ref.read(authViewModelProvider.notifier).addCredits(50);
+        debugPrint('Perfect day bonus awarded! +50 N-Credits');
+      }
+    } catch (e) {
+      debugPrint('Error checking perfect day: $e');
+    }
+  }
+
   // Complete a task
   Future<void> completeTask(String taskId, int baseXp) async {
     try {
       state = state.copyWith(state: TaskState.completing);
 
       await _firestoreService.markTaskCompleted(taskId, baseXp);
-      
+
       final user = _ref.read(currentUserProvider);
       final habitState = _ref.read(habitViewModelProvider);
-      
+
       final task = state.todayTasks.firstWhere((t) => t.id == taskId);
       final habit = habitState.habits.firstWhere(
         (h) => h.id == task.habitId,
@@ -195,15 +263,17 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
       double creditMultiplier = 1.0;
 
       if (user != null) {
-        final isMentalHabit = habit.title.toLowerCase().contains('read') || 
-                             habit.title.toLowerCase().contains('study') || 
-                             habit.title.toLowerCase().contains('learn') || 
-                             habit.title.toLowerCase().contains('meditate') ||
-                             habit.title.toLowerCase().contains('journal');
+        final isMentalHabit =
+            habit.title.toLowerCase().contains('read') ||
+            habit.title.toLowerCase().contains('study') ||
+            habit.title.toLowerCase().contains('learn') ||
+            habit.title.toLowerCase().contains('meditate') ||
+            habit.title.toLowerCase().contains('journal');
 
-        final isStudyHabit = habit.title.toLowerCase().contains('read') || 
-                            habit.title.toLowerCase().contains('study') || 
-                            habit.title.toLowerCase().contains('learn');
+        final isStudyHabit =
+            habit.title.toLowerCase().contains('read') ||
+            habit.title.toLowerCase().contains('study') ||
+            habit.title.toLowerCase().contains('learn');
 
         // 1. Kiroshi Focus Array (+10% XP on study habits)
         if (user.activeAugments.contains('kiroshi') && isStudyHabit) {
@@ -234,16 +304,62 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
 
       // Award XP to the user
       _ref.read(authViewModelProvider.notifier).addXp(finalXp);
-      
+
       // Award N-Credits
       _ref.read(authViewModelProvider.notifier).addCredits(finalCredits);
-      
+
+      // Update weekly challenge progress
+      _updateWeeklyChallengeProgress();
+
       state = state.copyWith(state: TaskState.loaded);
     } catch (e) {
       state = state.copyWith(
         state: TaskState.error,
         errorMessage: 'Failed to complete task: $e',
       );
+    }
+  }
+
+  // Update weekly challenge progress
+  void _updateWeeklyChallengeProgress() {
+    try {
+      final challengeNotifier =
+          _ref.read(weeklyChallengeViewModelProvider.notifier);
+      final challengeState = _ref.read(weeklyChallengeViewModelProvider);
+      final habitState = _ref.read(habitViewModelProvider);
+
+      for (final challenge in challengeState.challenges) {
+        if (challenge.completed ||
+            challengeState.completedChallenges.contains(challenge.id)) {
+          continue;
+        }
+
+        int newProgress = challenge.currentProgress;
+
+        if (challenge.type == 'tasks_completed') {
+          newProgress = state.todayTasks.where((t) => t.completed).length;
+        } else if (challenge.type == 'habits_completed') {
+          newProgress = habitState.habits
+              .where((h) => h.isCompletedToday)
+              .length;
+        } else if (challenge.type == 'streak_days') {
+          newProgress =
+              habitState.habits.where((h) => h.streak > 0).length;
+        }
+
+        challengeNotifier.updateChallengeProgress(
+          challenge.id,
+          newProgress,
+        );
+
+        // Check if challenge is now complete and award credits
+        if (newProgress >= challenge.requiredCount &&
+            !challengeState.completedChallenges.contains(challenge.id)) {
+          challengeNotifier.completeChallenge(challenge.id);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error updating weekly challenge progress: $e');
     }
   }
 
@@ -254,9 +370,9 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
 
       final task = state.todayTasks.firstWhere((t) => t.id == taskId);
       final updatedTask = task.markIncomplete();
-      
+
       await _firestoreService.updateTask(updatedTask);
-      
+
       state = state.copyWith(state: TaskState.loaded);
     } catch (e) {
       state = state.copyWith(
@@ -273,9 +389,9 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
 
       final task = state.todayTasks.firstWhere((t) => t.id == taskId);
       final updatedTask = task.addNotes(notes);
-      
+
       await _firestoreService.updateTask(updatedTask);
-      
+
       state = state.copyWith(state: TaskState.loaded);
     } catch (e) {
       state = state.copyWith(
@@ -291,7 +407,7 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
       state = state.copyWith(state: TaskState.loading);
 
       await _firestoreService.generateDailyTasks();
-      
+
       state = state.copyWith(state: TaskState.loaded);
     } catch (e) {
       state = state.copyWith(
@@ -346,19 +462,21 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
     final now = DateTime.now();
     final weekStart = now.subtract(Duration(days: now.weekday - 1));
     final weekEnd = weekStart.add(const Duration(days: 6));
-    
+
     final weekTasks = state.allTasks.where((task) {
       return task.date.isAfter(weekStart.subtract(const Duration(days: 1))) &&
-             task.date.isBefore(weekEnd.add(const Duration(days: 1)));
+          task.date.isBefore(weekEnd.add(const Duration(days: 1)));
     }).toList();
-    
-    final completedWeekTasks = weekTasks.where((task) => task.completed).toList();
-    
+
+    final completedWeekTasks = weekTasks
+        .where((task) => task.completed)
+        .toList();
+
     return {
       'totalTasks': weekTasks.length,
       'completedTasks': completedWeekTasks.length,
-      'completionRate': weekTasks.isNotEmpty 
-          ? completedWeekTasks.length / weekTasks.length 
+      'completionRate': weekTasks.isNotEmpty
+          ? completedWeekTasks.length / weekTasks.length
           : 0.0,
       'totalXP': completedWeekTasks.fold(0, (sum, task) => sum + task.xpEarned),
     };
@@ -369,21 +487,26 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
     final now = DateTime.now();
     final monthStart = DateTime(now.year, now.month, 1);
     final monthEnd = DateTime(now.year, now.month + 1, 0);
-    
+
     final monthTasks = state.allTasks.where((task) {
       return task.date.isAfter(monthStart.subtract(const Duration(days: 1))) &&
-             task.date.isBefore(monthEnd.add(const Duration(days: 1)));
+          task.date.isBefore(monthEnd.add(const Duration(days: 1)));
     }).toList();
-    
-    final completedMonthTasks = monthTasks.where((task) => task.completed).toList();
-    
+
+    final completedMonthTasks = monthTasks
+        .where((task) => task.completed)
+        .toList();
+
     return {
       'totalTasks': monthTasks.length,
       'completedTasks': completedMonthTasks.length,
-      'completionRate': monthTasks.isNotEmpty 
-          ? completedMonthTasks.length / monthTasks.length 
+      'completionRate': monthTasks.isNotEmpty
+          ? completedMonthTasks.length / monthTasks.length
           : 0.0,
-      'totalXP': completedMonthTasks.fold(0, (sum, task) => sum + task.xpEarned),
+      'totalXP': completedMonthTasks.fold(
+        0,
+        (sum, task) => sum + task.xpEarned,
+      ),
     };
   }
 
@@ -391,24 +514,25 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
   List<Map<String, dynamic>> getLast7DaysData() {
     final data = <Map<String, dynamic>>[];
     final now = DateTime.now();
-    
+
     for (int i = 6; i >= 0; i--) {
       final date = now.subtract(Duration(days: i));
-      final dayTasks = state.allTasks.where((task) => 
-          date_utils.DateUtils.isSameDay(task.date, date)).toList();
+      final dayTasks = state.allTasks
+          .where((task) => date_utils.DateUtils.isSameDay(task.date, date))
+          .toList();
       final completedTasks = dayTasks.where((task) => task.completed).toList();
-      
+
       data.add({
         'date': date,
         'totalTasks': dayTasks.length,
         'completedTasks': completedTasks.length,
-        'completionRate': dayTasks.isNotEmpty 
-            ? completedTasks.length / dayTasks.length 
+        'completionRate': dayTasks.isNotEmpty
+            ? completedTasks.length / dayTasks.length
             : 0.0,
         'xp': completedTasks.fold(0, (sum, task) => sum + task.xpEarned),
       });
     }
-    
+
     return data;
   }
 
@@ -424,19 +548,16 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
   // Search tasks
   List<TaskModel> searchTasks(String query) {
     if (query.isEmpty) return state.todayTasks;
-    
+
     return state.todayTasks.where((task) {
       return task.habitId.toLowerCase().contains(query.toLowerCase()) ||
-             (task.notes?.toLowerCase().contains(query.toLowerCase()) ?? false);
+          (task.notes?.toLowerCase().contains(query.toLowerCase()) ?? false);
     }).toList();
   }
 
   // Clear error state
   void clearError() {
-    state = state.copyWith(
-      state: TaskState.loaded,
-      errorMessage: null,
-    );
+    state = state.copyWith(state: TaskState.loaded, errorMessage: null);
   }
 
   // Refresh tasks
@@ -445,10 +566,11 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
   }
 
   // Get loading state
-  bool get isLoading => state.state == TaskState.loading || 
-                        state.state == TaskState.completing || 
-                        state.state == TaskState.updating || 
-                        state.state == TaskState.deleting;
+  bool get isLoading =>
+      state.state == TaskState.loading ||
+      state.state == TaskState.completing ||
+      state.state == TaskState.updating ||
+      state.state == TaskState.deleting;
 
   // Get error message
   String? get errorMessage => state.errorMessage;

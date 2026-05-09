@@ -79,6 +79,10 @@ class UserModel {
     };
   }
 
+  Map<String, dynamic> toJson() {
+    return toFirestore();
+  }
+
   UserModel copyWith({
     String? id,
     String? email,
