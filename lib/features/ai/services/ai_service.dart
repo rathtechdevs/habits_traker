@@ -1,6 +1,7 @@
 import 'dart:math';
 import '../../../models/habit_model.dart';
 import '../../../models/analytics_model.dart';
+import '../../../models/user_model.dart';
 import '../../../core/constants/app_constants.dart';
 
 class AIService {
@@ -52,11 +53,25 @@ class AIService {
     AnalyticsModel? analytics,
     int? todayCompletionRate,
     int? currentStreak,
+    UserModel? user,
   }) async {
     // Simulate API delay
     await Future.delayed(const Duration(milliseconds: 500));
 
     final random = Random();
+    
+    // Suggest cyber augments or tech tree nodes if user has high credits
+    if (user != null && user.credits >= 150 && random.nextBool()) {
+      if (user.unlockedNodes.isEmpty) {
+        return "🧠 You have ${user.credits} N-Credits! Unlock your first Node like 'Focus Buffer v1.0' (C1) in the Synaptic Tech Tree to boost your habits.";
+      }
+      if (user.credits >= 350 && !user.activeAugments.contains('kiroshi')) {
+        return "👁️ Cyberware detected: You can now install the 'Kiroshi Focus Array' in the Neuro-Augment Shop to boost all study habit XP by +10%!";
+      }
+      if (user.activeAugments.contains('adrenaline') && todayCompletionRate != null && todayCompletionRate < 100) {
+        return "💉 Tactical Advice: You have 'Adrenaline Booster' active! Complete all pending tasks today to harvest double N-Credits!";
+      }
+    }
     
     // Base suggestion on user's current state
     if (currentStreak != null && currentStreak >= 7) {

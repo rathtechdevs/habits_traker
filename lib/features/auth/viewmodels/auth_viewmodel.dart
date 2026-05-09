@@ -288,6 +288,25 @@ class AuthViewModel extends StateNotifier<AuthViewModelState> {
     );
   }
 
+  // Update user state manually
+  void updateUser(UserModel updatedUser) {
+    state = state.copyWith(user: updatedUser);
+  }
+
+  // Award XP and handle N-Credits level up bonus
+  void addXp(int amount) {
+    if (state.user != null) {
+      updateUser(state.user!.addXp(amount));
+    }
+  }
+
+  // Award N-Credits
+  void addCredits(int amount) {
+    if (state.user != null) {
+      updateUser(state.user!.addCredits(amount));
+    }
+  }
+
   // Check if user is authenticated
   bool get isAuthenticated => state.state == AuthState.authenticated;
 

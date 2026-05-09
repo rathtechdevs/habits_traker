@@ -7,6 +7,7 @@ import '../../habits/viewmodels/habit_viewmodel.dart';
 import '../../stats/viewmodels/analytics_viewmodel.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../ai/services/ai_service.dart';
+import '../../ai/views/ai_chat_screen.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../widgets/neon_button.dart';
@@ -49,6 +50,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       final taskState = ref.read(taskViewModelProvider);
       final habitState = ref.read(habitViewModelProvider);
       final analyticsState = ref.read(analyticsViewModelProvider);
+      final user = ref.read(currentUserProvider);
       
       final aiService = AIService();
       final suggestion = await aiService.generateDailySuggestion(
@@ -56,6 +58,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         analytics: analyticsState.analytics,
         todayCompletionRate: (taskState.todayCompletionRate * 100).round(),
         currentStreak: analyticsState.analytics?.currentStreak,
+        user: user,
       );
       
       if (mounted) {
@@ -82,6 +85,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final user = ref.watch(currentUserProvider);
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (context) => const AIChatScreen()),
+          );
+        },
+        backgroundColor: AppTheme.vaporwavePrimary,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppTheme.vaporwaveSecondary, width: 1.5),
+        ),
+        child: const Icon(Icons.hub, color: Colors.black, size: 28),
+      ).animate(onPlay: (controller) => controller.repeat(reverse: true))
+       .shimmer(duration: 2.seconds, color: Colors.white30)
+       .scale(duration: 1.seconds, begin: const Offset(0.95, 0.95), end: const Offset(1.05, 1.05)),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(

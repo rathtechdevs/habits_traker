@@ -11,6 +11,36 @@ class AppTheme {
   static const Color errorColor = Color(0xFFFF4757); // Red
   static const Color warningColor = Color(0xFFFFA502); // Orange
   static const Color successColor = Color(0xFF00D2D3); // Teal
+
+  // 🌸 Vaporwave Dream Theme
+  static const Color vaporwavePrimary = Color(0xFFFF00FF); 
+  static const Color vaporwaveSecondary = Color(0xFF00FFFF); 
+  static const Color vaporwaveBackground = Color(0xFF1B0022); 
+  static const List<Color> vaporwaveGradient = [
+    Color(0xFFFF00FF),
+    Color(0xFF7B2CBF),
+    Color(0xFF00FFFF),
+  ];
+
+  // 📟 Matrix Core Theme
+  static const Color matrixPrimary = Color(0xFF00FF41); 
+  static const Color matrixSecondary = Color(0xFF003B00); 
+  static const Color matrixBackground = Color(0xFF010203); 
+  static const List<Color> matrixGradient = [
+    Color(0xFF00FF41),
+    Color(0xFF008F11),
+    Color(0xFF003B00),
+  ];
+
+  // ☀️ Solar Flare Theme
+  static const Color solarPrimary = Color(0xFFFF7B00); 
+  static const Color solarSecondary = Color(0xFFFFD000); 
+  static const Color solarBackground = Color(0xFF120C06); 
+  static const List<Color> solarGradient = [
+    Color(0xFFFF7B00),
+    Color(0xFFFFB700),
+    Color(0xFF120C06),
+  ];
   
   // Text Colors
   static const Color primaryTextColor = Color(0xFFFFFFFF);

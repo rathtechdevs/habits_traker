@@ -5,6 +5,8 @@ import '../../../models/task_model.dart';
 import '../../../models/habit_model.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/date_utils.dart' as date_utils;
+import '../../auth/viewmodels/auth_viewmodel.dart';
+import '../../habits/viewmodels/habit_viewmodel.dart';
 
 // Provider for FirestoreService
 final firestoreServiceProvider = Provider<FirestoreService>((ref) {
@@ -123,13 +125,14 @@ class TaskViewModelState {
 // Task viewmodel provider
 final taskViewModelProvider = StateNotifierProvider<TaskViewModel, TaskViewModelState>((ref) {
   final firestoreService = ref.watch(firestoreServiceProvider);
-  return TaskViewModel(firestoreService);
+  return TaskViewModel(firestoreService, ref);
 });
 
 class TaskViewModel extends StateNotifier<TaskViewModelState> {
   final FirestoreService _firestoreService;
+  final Ref _ref;
 
-  TaskViewModel(this._firestoreService) : super(const TaskViewModelState()) {
+  TaskViewModel(this._firestoreService, this._ref) : super(const TaskViewModelState()) {
     _loadTasks();
   }
 
@@ -166,11 +169,74 @@ class TaskViewModel extends StateNotifier<TaskViewModelState> {
   }
 
   // Complete a task
-  Future<void> completeTask(String taskId, int xp) async {
+  Future<void> completeTask(String taskId, int baseXp) async {
     try {
       state = state.copyWith(state: TaskState.completing);
 
-      await _firestoreService.markTaskCompleted(taskId, xp);
+      await _firestoreService.markTaskCompleted(taskId, baseXp);
+      
+      final user = _ref.read(currentUserProvider);
+      final habitState = _ref.read(habitViewModelProvider);
+      
+      final task = state.todayTasks.firstWhere((t) => t.id == taskId);
+      final habit = habitState.habits.firstWhere(
+        (h) => h.id == task.habitId,
+        orElse: () => HabitModel(
+          id: '',
+          userId: '',
+          title: '',
+          selectedDays: [],
+          reminderTime: const TimeOfDay(hour: 0, minute: 0),
+          createdAt: DateTime.now(),
+        ),
+      );
+
+      double xpMultiplier = 1.0;
+      double creditMultiplier = 1.0;
+
+      if (user != null) {
+        final isMentalHabit = habit.title.toLowerCase().contains('read') || 
+                             habit.title.toLowerCase().contains('study') || 
+                             habit.title.toLowerCase().contains('learn') || 
+                             habit.title.toLowerCase().contains('meditate') ||
+                             habit.title.toLowerCase().contains('journal');
+
+        final isStudyHabit = habit.title.toLowerCase().contains('read') || 
+                            habit.title.toLowerCase().contains('study') || 
+                            habit.title.toLowerCase().contains('learn');
+
+        // 1. Kiroshi Focus Array (+10% XP on study habits)
+        if (user.activeAugments.contains('kiroshi') && isStudyHabit) {
+          xpMultiplier += 0.1;
+        }
+
+        // 2. Memory Matrix Node (+15% XP on mental habits)
+        if (user.unlockedNodes.contains('C2') && isMentalHabit) {
+          xpMultiplier += 0.15;
+        }
+
+        // 3. Charisma Array Node (Double XP on weekends)
+        if (user.unlockedNodes.contains('S2')) {
+          final day = DateTime.now().weekday;
+          if (day == DateTime.sunday || day == DateTime.saturday) {
+            xpMultiplier += 1.0;
+          }
+        }
+
+        // 4. Adrenaline Booster (2x N-Credits)
+        if (user.activeAugments.contains('adrenaline')) {
+          creditMultiplier += 1.0;
+        }
+      }
+
+      final finalXp = (baseXp * xpMultiplier).round();
+      final finalCredits = (10 * creditMultiplier).round();
+
+      // Award XP to the user
+      _ref.read(authViewModelProvider.notifier).addXp(finalXp);
+      
+      // Award N-Credits
+      _ref.read(authViewModelProvider.notifier).addCredits(finalCredits);
       
       state = state.copyWith(state: TaskState.loaded);
     } catch (e) {

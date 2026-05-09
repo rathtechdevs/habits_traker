@@ -6,6 +6,8 @@ import '../viewmodels/analytics_viewmodel.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../widgets/neon_button.dart';
+import 'tech_tree_screen.dart';
+import 'shop_screen.dart';
 
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
@@ -104,26 +106,64 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
   }
 
   Widget _buildHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Statistics',
-          style: Theme.of(context).textTheme.displayMedium?.copyWith(
-            color: AppTheme.primaryTextColor,
-            fontWeight: FontWeight.bold,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Statistics',
+                      style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                        color: AppTheme.primaryTextColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ).animate(controller: _animationController).fadeIn(),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Track progress & unlock upgrades',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppTheme.secondaryTextColor,
+                      ),
+                    ).animate(controller: _animationController).fadeIn(
+                      delay: const Duration(milliseconds: 200),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.account_tree_outlined, color: Color(0xFF00FFFF), size: 28),
+                    tooltip: 'Synaptic Tech Tree',
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (context) => const TechTreeScreen()),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.shopping_bag_outlined, color: Color(0xFFFF00FF), size: 28),
+                    tooltip: 'Neuro-Augment Shop',
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (context) => const ShopScreen()),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
-        ).animate(controller: _animationController).fadeIn(),
-        const SizedBox(height: 8),
-        Text(
-          'Track your progress and achievements',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppTheme.secondaryTextColor,
-          ),
-        ).animate(controller: _animationController).fadeIn(
-          delay: const Duration(milliseconds: 200),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

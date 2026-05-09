@@ -12,6 +12,10 @@ class UserModel {
   final List<String> achievements;
   final Map<String, dynamic> preferences;
   final bool notificationsEnabled;
+  final int credits;
+  final List<String> unlockedNodes;
+  final List<String> activeAugments;
+  final DateTime? boosterExpiresAt;
 
   const UserModel({
     required this.id,
@@ -26,6 +30,10 @@ class UserModel {
     this.achievements = const [],
     this.preferences = const {},
     this.notificationsEnabled = true,
+    this.credits = 0,
+    this.unlockedNodes = const [],
+    this.activeAugments = const [],
+    this.boosterExpiresAt,
   });
 
   factory UserModel.fromMap(Map<String, dynamic> data) {
@@ -42,6 +50,12 @@ class UserModel {
       achievements: List<String>.from(data['achievements'] ?? []),
       preferences: Map<String, dynamic>.from(data['preferences'] ?? {}),
       notificationsEnabled: data['notificationsEnabled'] ?? true,
+      credits: data['credits'] ?? 0,
+      unlockedNodes: List<String>.from(data['unlockedNodes'] ?? []),
+      activeAugments: List<String>.from(data['activeAugments'] ?? []),
+      boosterExpiresAt: data['boosterExpiresAt'] != null 
+          ? DateTime.parse(data['boosterExpiresAt']) 
+          : null,
     );
   }
 
@@ -58,6 +72,10 @@ class UserModel {
       'achievements': achievements,
       'preferences': preferences,
       'notificationsEnabled': notificationsEnabled,
+      'credits': credits,
+      'unlockedNodes': unlockedNodes,
+      'activeAugments': activeAugments,
+      'boosterExpiresAt': boosterExpiresAt?.toIso8601String(),
     };
   }
 
@@ -74,6 +92,10 @@ class UserModel {
     List<String>? achievements,
     Map<String, dynamic>? preferences,
     bool? notificationsEnabled,
+    int? credits,
+    List<String>? unlockedNodes,
+    List<String>? activeAugments,
+    DateTime? boosterExpiresAt,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -88,6 +110,10 @@ class UserModel {
       achievements: achievements ?? this.achievements,
       preferences: preferences ?? this.preferences,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      credits: credits ?? this.credits,
+      unlockedNodes: unlockedNodes ?? this.unlockedNodes,
+      activeAugments: activeAugments ?? this.activeAugments,
+      boosterExpiresAt: boosterExpiresAt ?? this.boosterExpiresAt,
     );
   }
 
@@ -112,10 +138,51 @@ class UserModel {
     final newLevel = calculateLevel(newTotalXp);
     final newXp = newTotalXp - ((newLevel - 1) * 100);
     
+    // Level up reward: +100 N-Credits per level gained
+    final levelsGained = newLevel - level;
+    final additionalCredits = levelsGained > 0 ? levelsGained * 100 : 0;
+    
     return copyWith(
       totalXp: newTotalXp,
       level: newLevel,
       xp: newXp,
+      credits: credits + additionalCredits,
+      lastActiveAt: DateTime.now(),
+    );
+  }
+
+  /// Add credits
+  UserModel addCredits(int amount) {
+    return copyWith(
+      credits: credits + amount,
+      lastActiveAt: DateTime.now(),
+    );
+  }
+
+  /// Spend credits
+  UserModel spendCredits(int amount) {
+    return copyWith(
+      credits: credits - amount,
+      lastActiveAt: DateTime.now(),
+    );
+  }
+
+  /// Unlock a Tech Tree node
+  UserModel unlockNode(String nodeId, int cost) {
+    if (unlockedNodes.contains(nodeId)) return this;
+    return copyWith(
+      credits: credits - cost,
+      unlockedNodes: [...unlockedNodes, nodeId],
+      lastActiveAt: DateTime.now(),
+    );
+  }
+
+  /// Install / Purchase an Augment
+  UserModel installAugment(String augmentId, int cost) {
+    if (activeAugments.contains(augmentId)) return this;
+    return copyWith(
+      credits: credits - cost,
+      activeAugments: [...activeAugments, augmentId],
       lastActiveAt: DateTime.now(),
     );
   }
