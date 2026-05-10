@@ -13,6 +13,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../models/habit_model.dart';
 import '../../../widgets/neon_button.dart';
 import '../../../services/ai_core_socket.dart';
+import '../../../services/ai_command_handler.dart';
 import '../../../services/biometric_sensor_service.dart';
 import '../../ai/widgets/ai_status_widget.dart';
 
@@ -54,6 +55,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       AICoreSocket().onWakeDetected.listen((msg) {
         if (mounted) {
           NeuroCoreAssistantSheet.show(context);
+        }
+      });
+
+      // 🕵️‍♂️ [AI-007] Listen and execute agentic commands directly from the websocket!
+      AICoreSocket().onCommand.listen((msg) {
+        if (mounted) {
+          // 🎯 Engage Motor Control Engine!
+          AICommandHandler.execute(msg, ref, context);
         }
       });
     });

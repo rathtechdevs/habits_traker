@@ -65,9 +65,10 @@ class WakeEngine:
                 if self._on_wake_callback:
                     self._on_wake_callback(detected_model, text)
 
-                # After the callback finishes, return to low-power
-                if self._running:
-                    sm.set_state(SystemState.LOW_POWER_LISTENING)
+                # Wait here until system actually finishes processing so we don't lock mic
+                import time
+                while self._running and sm.state not in [SystemState.LOW_POWER_LISTENING, SystemState.IDLE]:
+                     time.sleep(0.2)
 
     @staticmethod
     def _match_wake_word(text: str) -> str | None:
@@ -75,13 +76,33 @@ class WakeEngine:
         Check if text contains a wake word. Returns the model key or None.
         Global wake words default to the 'winsy' model.
         """
-        # Check model-specific wake words first
+        import difflib
+
+        # 1️⃣ Step 1: Direct substring containment (High confidence)
         for model_key, phrases in WAKE_WORDS.items():
             if model_key == "global":
                 continue
             for phrase in phrases:
                 if phrase in text:
                     return model_key
+
+        # 2️⃣ Step 2: Advanced Fuzzy Alignment (Fallback)
+        # Split spoken text into words and check if any word OR n-gram matches wake words highly.
+        words = text.split()
+        for model_key, phrases in WAKE_WORDS.items():
+            if model_key == "global":
+                continue
+            for phrase in phrases:
+                # If the phrase is only 1 word, check all spoken words for high similarity
+                if " " not in phrase:
+                    for w in words:
+                        similarity = difflib.SequenceMatcher(None, phrase, w).ratio()
+                        if similarity >= 0.82: # Hardcore precision match
+                            return model_key
+                else:
+                    # Phrase is multiple words, check entire text similarity
+                    if difflib.SequenceMatcher(None, phrase, text).ratio() >= 0.75:
+                        return model_key
 
         # Check global wake words
         for phrase in WAKE_WORDS.get("global", []):

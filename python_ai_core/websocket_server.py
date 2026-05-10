@@ -32,6 +32,7 @@ sm  = StateManager()
 
 # Track all connected Flutter clients
 _clients: set[websockets.WebSocketServerProtocol] = set()
+main_loop: asyncio.AbstractEventLoop | None = None
 
 # Reference holders set by main.py
 _ai_router = None
@@ -156,6 +157,9 @@ async def _handle_client(ws: websockets.WebSocketServerProtocol):
 
 async def start_server():
     """Start the WebSocket server and register the state-change broadcaster."""
+    global main_loop
+    main_loop = asyncio.get_running_loop()
+    
     sm.add_listener(_sync_broadcast)
 
     server = await websockets.serve(_handle_client, WS_HOST, WS_PORT)

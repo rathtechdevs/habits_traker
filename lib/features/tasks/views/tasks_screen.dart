@@ -120,14 +120,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             color: AppTheme.primaryTextColor,
             fontWeight: FontWeight.bold,
           ),
-        ).animate(controller: _animationController).fadeIn(),
+        ).animate().fadeIn(),
         const SizedBox(height: 8),
         Text(
           'Complete your daily tasks and earn XP',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: AppTheme.secondaryTextColor,
           ),
-        ).animate(controller: _animationController).fadeIn(
+        ).animate().fadeIn(
           delay: const Duration(milliseconds: 200),
         ),
         const SizedBox(height: 16),
@@ -162,7 +162,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               ),
             ),
           ],
-        ).animate(controller: _animationController).slideY(
+        ).animate().slideY(
           duration: AppConstants.mediumAnimation,
           delay: const Duration(milliseconds: 400),
         ),
@@ -258,7 +258,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           ),
         ],
       ),
-    ).animate(controller: _animationController).fadeIn(
+    ).animate().fadeIn(
       delay: const Duration(milliseconds: 600),
     );
   }
@@ -272,7 +272,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             Icons.task_alt,
             size: 100,
             color: AppTheme.primaryColor.withOpacity(0.5),
-          ).animate(controller: _animationController).scale(
+          ).animate().scale(
             duration: AppConstants.mediumAnimation,
             curve: Curves.elasticOut,
           ),
@@ -282,7 +282,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
               color: AppTheme.secondaryTextColor,
             ),
-          ).animate(controller: _animationController).fadeIn(
+          ).animate().fadeIn(
             delay: const Duration(milliseconds: 200),
           ),
           const SizedBox(height: 8),
@@ -292,7 +292,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               color: AppTheme.secondaryTextColor,
             ),
             textAlign: TextAlign.center,
-          ).animate(controller: _animationController).fadeIn(
+          ).animate().fadeIn(
             delay: const Duration(milliseconds: 400),
           ),
           const SizedBox(height: 32),
@@ -300,7 +300,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             text: 'Generate Tasks',
             onPressed: () => ref.read(taskViewModelProvider.notifier).generateDailyTasks(),
             icon: Icons.refresh,
-          ).animate(controller: _animationController).fadeIn(
+          ).animate().fadeIn(
             delay: const Duration(milliseconds: 600),
           ),
         ],
@@ -429,7 +429,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 color: habit.color.withOpacity(0.5),
               ),
       ),
-    ).animate(controller: _animationController).slideX(
+    ).animate().slideX(
       duration: AppConstants.mediumAnimation,
       delay: Duration(milliseconds: 100 * index),
       begin: 0.2,

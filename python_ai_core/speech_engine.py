@@ -39,7 +39,7 @@ class SpeechEngine:
                              channels=CHANNELS, dtype='int16')
             sd.wait()
             energy = np.abs(ambient).mean()
-            self._recognizer.energy_threshold = max(ENERGY_THRESHOLD, int(energy * 1.5))
+            self._recognizer.energy_threshold = max(ENERGY_THRESHOLD, int(energy * 1.2))
             log.info(f"Energy threshold: {self._recognizer.energy_threshold}")
         except Exception as e:
             log.warning(f"Calibration skipped: {e}")

@@ -50,16 +50,34 @@ class ConversationEngine:
         personality_key = sm.personality
         system_prompt = PERSONALITIES.get(personality_key, PERSONALITIES[DEFAULT_PERSONALITY])
 
+        # 🕵️‍♂️ INJECT AI-007 AGENCY PROTOCOL & PERSONA
+        system_prompt += "\n\nYou are strictly 'AGENT AI-007'. Respond as a brilliant, highly efficient, tactical intelligence officer. Act as the absolute executor of Commander Rathin's ecosystem."
+        system_prompt += "\n\n[OPERATIONAL PROTOCOL AI-007]:"
+        system_prompt += "\nIf the user requests an action, append EXACTLY ONE command tag to your reply."
+        system_prompt += "\nCommand Rules:"
+        system_prompt += "\n- Create Task: [007:TASK_CREATE|title:Text Here]"
+        system_prompt += "\n- Complete Task: [007:TASK_DONE|id:TaskID_From_Context]"
+        system_prompt += "\n- Delete Habit/Task: [007:HABIT_DELETE|id:HabitID_From_Context]"
+        system_prompt += "\n- Navigate UI: [007:UI_NAV|route:/stats OR /tasks OR /habits OR /dashboard]"
+        system_prompt += "\n- Window Control: [007:UI_TERMINAL|mode:minimize OR restore]"
+        system_prompt += "\nExample: \"[007:TASK_DONE|id:uuid123] Affirmative Boss, task completed.\""
+        system_prompt += "\nCRITICAL: ONLY use valid tags. Do NOT make up tag names."
+
         if context:
             system_prompt += "\n\n[USER REAL-TIME CONTEXT]:"
             if "discipline_score" in context:
                 system_prompt += f"\n- Discipline Score: {context['discipline_score']}/100"
             if "habits" in context:
                 for h in context["habits"]:
-                    system_prompt += f"\n- Habit: '{h.get('title','')}' streak {h.get('streak',0)} days"
+                    hid = h.get('id','unknown')
+                    h_title = h.get('title','')
+                    system_prompt += f"\n- Habit (ID: {hid}): '{h_title}' streak {h.get('streak',0)} days"
             if "tasks" in context:
                 for t in context["tasks"]:
-                    system_prompt += f"\n- Task: '{t.get('title','')}' [{t.get('status','pending')}]"
+                    tid = t.get('id','unknown')
+                    title = t.get('title','Untitled')
+                    status = t.get('status','pending')
+                    system_prompt += f"\n- Task (ID: {tid}): '{title}' [{status}]"
             system_prompt += "\nBe direct, brilliant, and concise."
 
         # ── Prepare messages ───────────────────────────

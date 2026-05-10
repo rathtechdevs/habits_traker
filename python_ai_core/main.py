@@ -58,9 +58,21 @@ async def on_wake_detected(model_key: str, raw_text: str):
 
         text = se.listen_once()
         
-        # If user remains silent or doesn't respond, break and go to sleep
+        # ♾️ PERSISTENCE OVERRIDE: If user remains silent, DO NOT BREAK. Keep listening forever!
         if not text:
-            log.info("🔇 No follow-up detected. Exiting continuous mode.")
+            log.debug("👂 Waiting for instruction… (Persistence Mode Active)")
+            continue
+
+        clean_text = text.lower().strip()
+        
+        # 🛑 DEACTIVATION SEQUENCE: Exit loop ONLY upon direct order
+        stop_triggers = ["stop now", "deactivate", "go to sleep", f"stop {label.lower()}", f"deactivate {label.lower()}"]
+        if any(stop in clean_text for stop in stop_triggers) or clean_text in ["stop", "exit"]:
+            log.info(f"🛑 Received deactivation directive: '{clean_text}'. Putting system to sleep.")
+            tts_engine.speak_async(f"Understood Boss. {label} entering low-power mode now.")
+            # Wait for goodbye message
+            while tts_engine.is_speaking:
+                await asyncio.sleep(0.1)
             break
 
         log.info(f"💬 Follow-up heard: \"{text}\"")
@@ -72,6 +84,15 @@ async def on_wake_detected(model_key: str, raw_text: str):
             for chunk in result.get("chunks", []):
                 await websocket_server.broadcast({"type": "ai_chunk", "text": chunk})
             await websocket_server.broadcast({"type": "ai_done", "text": result["text"]})
+            
+            # 🚀 FORWARD EXTRACTED AI-007 AGENT COMMANDS TO FLUTTER
+            if result.get("agent_cmd"):
+                cmd = result["agent_cmd"]
+                await websocket_server.broadcast({
+                    "type": "command",
+                    "action": cmd["action"],
+                    "payload": cmd.get("args", {})
+                })
         elif result["type"] == "command":
             await websocket_server.broadcast({
                 "type": "command",
@@ -83,18 +104,25 @@ async def on_wake_detected(model_key: str, raw_text: str):
         while tts_engine.is_speaking:
             await asyncio.sleep(0.2)
 
-    # Exited loop naturally after silence
+    # Exited loop naturally after deactivation
     sm.set_state(SystemState.COOLDOWN)
-    await asyncio.sleep(1)  # brief cooldown before re-entering low-power
+    await asyncio.sleep(1)
+    sm.set_state(SystemState.IDLE)
+    await websocket_server.broadcast({"type": "state_update", "state": "idle"})
+    log.info("😴 System fully returned to IDLE state.")
 
 
 def wake_callback_sync(model_key: str, raw_text: str):
     """Sync wrapper so WakeEngine's thread can schedule the async handler."""
     try:
-        loop = asyncio.get_running_loop()
-        asyncio.run_coroutine_threadsafe(on_wake_detected(model_key, raw_text), loop)
-    except RuntimeError:
-        pass
+        # Robustly access running websocket loop from server global storage
+        loop = websocket_server.main_loop
+        if loop and loop.is_running():
+            asyncio.run_coroutine_threadsafe(on_wake_detected(model_key, raw_text), loop)
+        else:
+            log.error("❌ Critical: WebSocket event loop not available!")
+    except Exception as e:
+        log.error(f"Callback dispatch failed: {e}")
 
 
 async def on_manual_wake_trigger():

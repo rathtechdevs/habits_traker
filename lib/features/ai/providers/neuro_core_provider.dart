@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../models/habit_model.dart';
 import '../../../services/ai_core_socket.dart';
 import '../models/neuro_core_state.dart';
 import '../services/neuro_core_voice_service.dart';
@@ -243,11 +245,28 @@ class NeuroCoreViewModel extends StateNotifier<NeuroCoreState> {
       final analyticsState = _ref.read(analyticsViewModelProvider);
 
       _socket.pushContext({
-        'tasks': taskState.todayTasks.map((t) => {
-          'title': t.habitId,
-          'status': t.completed ? 'completed' : 'pending',
+        'tasks': taskState.todayTasks.map((t) {
+          // Resolve human-readable title from matching habit reference
+          final parentHabit = habitState.habits.firstWhere(
+            (h) => h.id == t.habitId,
+            orElse: () => HabitModel(
+              id: '',
+              userId: '',
+              title: 'Task',
+              selectedDays: [],
+              reminderTime: TimeOfDay(hour: 9, minute: 0),
+              createdAt: DateTime.now(),
+            ),
+          );
+          
+          return {
+            'id': t.id,
+            'title': parentHabit.title,
+            'status': t.completed ? 'completed' : 'pending',
+          };
         }).toList(),
         'habits': habitState.habits.map((h) => {
+          'id': h.id,
           'title': h.title,
           'streak': h.streak,
         }).toList(),

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:convert';
 import '../../../services/mock_html.dart' if (dart.library.html) 'dart:html' as html;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ class WebAuthService {
   final _authStateController = StreamController<UserModel?>.broadcast();
   bool _isAuthenticated = false;
   UserModel? _user;
+  final String _localFile = '.auth_session';
 
   WebAuthService() {
     _loadPersistedUser();
@@ -18,20 +21,32 @@ class WebAuthService {
 
   void _loadPersistedUser() {
     try {
+      String? email;
+      String? name;
+
       if (kIsWeb) {
-        final email = html.window.localStorage['auth_email'];
-        final name = html.window.localStorage['auth_name'];
-        if (email != null && name != null) {
-          _user = UserModel(
-            id: 'web-user-id',
-            email: email,
-            name: name,
-            createdAt: DateTime.now(),
-            lastActiveAt: DateTime.now(),
-          );
-          _isAuthenticated = true;
-          _authStateController.add(_user);
+        email = html.window.localStorage['auth_email'];
+        name = html.window.localStorage['auth_name'];
+      } else {
+        // Windows Native Persistence
+        final file = File(_localFile);
+        if (file.existsSync()) {
+          final data = jsonDecode(file.readAsStringSync());
+          email = data['email'];
+          name = data['name'];
         }
+      }
+
+      if (email != null && name != null) {
+        _user = UserModel(
+          id: 'web-user-id',
+          email: email,
+          name: name,
+          createdAt: DateTime.now(),
+          lastActiveAt: DateTime.now(),
+        );
+        _isAuthenticated = true;
+        _authStateController.add(_user);
       }
     } catch (e) {
       debugPrint('Error loading persisted user: $e');
@@ -43,6 +58,13 @@ class WebAuthService {
       if (kIsWeb) {
         html.window.localStorage['auth_email'] = email;
         html.window.localStorage['auth_name'] = name;
+      } else {
+        // Windows Native Persistence
+        final file = File(_localFile);
+        file.writeAsStringSync(jsonEncode({
+          'email': email,
+          'name': name,
+        }));
       }
     } catch (e) {
       debugPrint('Error persisting user: $e');
@@ -54,6 +76,12 @@ class WebAuthService {
       if (kIsWeb) {
         html.window.localStorage.remove('auth_email');
         html.window.localStorage.remove('auth_name');
+      } else {
+        // Windows Native Persistence
+        final file = File(_localFile);
+        if (file.existsSync()) {
+          file.deleteSync();
+        }
       }
     } catch (e) {
       debugPrint('Error clearing persisted user: $e');

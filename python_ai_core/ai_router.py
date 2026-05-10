@@ -10,6 +10,7 @@ from model_manager import ModelManager
 from conversation_engine import ConversationEngine
 from command_router import CommandRouter
 import tts_engine
+import re
 from logger import get_logger
 
 log = get_logger("ROUTER")
@@ -78,15 +79,41 @@ class AIRouter:
                 chunks.append(chunk)
                 full += chunk
             
+            # 🕵️‍♂️ AI-007 AGENTIC EXTRACTION MATRIX
+            extracted_cmd = None
+            pattern = r"\[007:(?P<action>[^|\]]+)(?:\|(?P<payload>[^\]]+))?\]"
+            match = re.search(pattern, full)
+            
+            if match:
+                action = match.group('action').strip()
+                payload_raw = match.group('payload') or ""
+                
+                args = {}
+                if ":" in payload_raw:
+                    # Split by first colon only to allow colons in text titles
+                    parts = payload_raw.split(":", 1)
+                    args[parts[0].strip()] = parts[1].strip()
+                
+                extracted_cmd = {"action": action, "args": args}
+                log.info(f"🛸 AI-007 COMMAND INTERCEPTED: {action} -> {args}")
+                
+                # 🧹 CLEAN SPEECH: Strip the bracketed tag so TTS doesn't say "Bracket 007 colon..."
+                full = re.sub(pattern, "", full).strip()
+
             # ⚠️ HYPER-SAFE CHECK: If the AI literally produced nothing, it's broken!
-            if not full.strip():
+            if not full.strip() and not extracted_cmd:
                 raise ValueError("Ollama generation resulted in zero length response.")
 
             sm.set_state(SystemState.SPEAKING)
             tts_engine.speak_async(full)
 
             sm.set_state(SystemState.COOLDOWN)
-            return {"type": "response", "text": full, "chunks": chunks}
+            return {
+                "type": "response", 
+                "text": full, 
+                "chunks": chunks, 
+                "agent_cmd": extracted_cmd
+            }
 
         except Exception as e:
             log.error(f"🔥 CRITICAL ROUTING FAILURE: {e}")
