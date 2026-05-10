@@ -60,6 +60,11 @@ def speak(text: str):
 
 def speak_async(text: str):
     """Fire-and-forget: runs speak() in a background thread."""
+    global is_speaking
+    # 🔐 Slam the lock IMMEDIATELY here to close the race condition gap!
+    with _lock:
+        is_speaking = True
+        
     t = threading.Thread(target=speak, args=(text,), daemon=True)
     t.start()
     return t

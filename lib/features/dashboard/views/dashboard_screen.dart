@@ -20,6 +20,7 @@ import '../../ai/views/neuro_core_assistant_sheet.dart';
 import '../../ai/providers/neuro_core_provider.dart';
 import '../../ai/models/neuro_core_state.dart';
 import '../../ai/widgets/neuro_orb_widget.dart';
+import '../../ai/widgets/floating_cyber_terminal.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -197,6 +198,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           
           // Full Screen Cyberpunk AI Initialization Overlay
           const AIInitializationOverlay(),
+
+          // 🛸 ADVANCED FLOATING TERMINAL HUD (Global Draggable & Resizable Control Window)
+          const FloatingCyberTerminal(),
         ],
       ),
     );

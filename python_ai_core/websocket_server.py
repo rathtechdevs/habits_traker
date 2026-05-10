@@ -38,6 +38,7 @@ _ai_router = None
 _model_manager = None
 _wake_engine = None
 _conversation_engine = None
+_manual_wake_handler = None  # Used for one-click UI activation bypass
 _user_context: dict = {}
 
 
@@ -132,6 +133,11 @@ async def _handle_client(ws: websockets.WebSocketServerProtocol):
                     if _conversation_engine:
                         _conversation_engine.clear_history()
                     await broadcast({"type": "memory_cleared"})
+
+                elif event == "manual_wake":
+                    if _manual_wake_handler:
+                        # Schedule the wake subroutine without blocking socket reader
+                        asyncio.create_task(_manual_wake_handler())
 
                 elif event == "get_status":
                     await ws.send(json.dumps(sm.snapshot()))

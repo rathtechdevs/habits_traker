@@ -8,6 +8,7 @@ from config import MODELS
 from state_manager import StateManager, SystemState
 from model_manager import ModelManager
 from conversation_engine import ConversationEngine
+from command_router import CommandRouter
 import tts_engine
 from logger import get_logger
 
@@ -15,7 +16,7 @@ log = get_logger("ROUTER")
 sm  = StateManager()
 
 
-# ── Built-in command shortcuts ─────────────────────────
+# ── Built-in command shortcuts for UI Navigation ────────────────
 COMMANDS = {
     "open dashboard":    "cmd:navigate:/dashboard",
     "show pending tasks":"cmd:navigate:/tasks",
@@ -52,7 +53,15 @@ class AIRouter:
                 tts_engine.speak_async(msg)
                 return {"type": "command", "action": f"switch:{model_key}", "spoken": msg}
 
-        # ── Check for built-in system commands ─────────
+        # ── Check for physical system/automation commands ──────────
+        if "open " in lower:
+            success = CommandRouter.execute_system_command(lower)
+            if success:
+                msg = f"⚡ Launching target asset, Boss."
+                tts_engine.speak_async(msg)
+                return {"type": "command", "action": "system:launch", "spoken": msg}
+
+        # ── Check for built-in system navigation commands ─────────
         for trigger, action in COMMANDS.items():
             if trigger in lower:
                 msg = f"⚡ Executing: {trigger}."
@@ -63,12 +72,28 @@ class AIRouter:
         sm.set_state(SystemState.THINKING)
         chunks = []
         full = ""
-        async for chunk in self._ce.generate_stream(text, context):
-            chunks.append(chunk)
-            full += chunk
+        
+        try:
+            async for chunk in self._ce.generate_stream(text, context):
+                chunks.append(chunk)
+                full += chunk
+            
+            # ⚠️ HYPER-SAFE CHECK: If the AI literally produced nothing, it's broken!
+            if not full.strip():
+                raise ValueError("Ollama generation resulted in zero length response.")
 
-        sm.set_state(SystemState.SPEAKING)
-        tts_engine.speak_async(full)
+            sm.set_state(SystemState.SPEAKING)
+            tts_engine.speak_async(full)
 
-        sm.set_state(SystemState.COOLDOWN)
-        return {"type": "response", "text": full, "chunks": chunks}
+            sm.set_state(SystemState.COOLDOWN)
+            return {"type": "response", "text": full, "chunks": chunks}
+
+        except Exception as e:
+            log.error(f"🔥 CRITICAL ROUTING FAILURE: {e}")
+            error_msg = "⚠️ Neural pathway severed. Is Ollama running in the background, Boss?"
+            
+            sm.set_state(SystemState.ERROR)
+            tts_engine.speak_async(error_msg)
+            
+            # Return formatted error chunk so the UI doesn't freeze!
+            return {"type": "response", "text": error_msg, "chunks": [error_msg]}

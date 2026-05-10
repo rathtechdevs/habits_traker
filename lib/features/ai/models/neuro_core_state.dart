@@ -44,6 +44,8 @@ class NeuroCoreState {
   final String activeModel;
   final String personality;
   final bool pythonCoreConnected;
+  final double currentVolume; // 🎙️ Real-time normalized mic volume (0.0 to 1.0 or raw RMS)
+  final List<String> coreLogs; // 📜 Live buffer of raw stdout/stderr from Python for visual terminal
 
   const NeuroCoreState({
     this.language = NeuroCoreLanguage.autoDetect,
@@ -54,6 +56,8 @@ class NeuroCoreState {
     this.activeModel = '',
     this.personality = 'Tony Stark',
     this.pythonCoreConnected = false,
+    this.currentVolume = 0.0,
+    this.coreLogs = const [],
   });
 
   NeuroCoreState copyWith({
@@ -65,6 +69,8 @@ class NeuroCoreState {
     String? activeModel,
     String? personality,
     bool? pythonCoreConnected,
+    double? currentVolume,
+    List<String>? coreLogs,
   }) {
     return NeuroCoreState(
       language: language ?? this.language,
@@ -75,6 +81,8 @@ class NeuroCoreState {
       activeModel: activeModel ?? this.activeModel,
       personality: personality ?? this.personality,
       pythonCoreConnected: pythonCoreConnected ?? this.pythonCoreConnected,
+      currentVolume: currentVolume ?? this.currentVolume,
+      coreLogs: coreLogs ?? this.coreLogs,
     );
   }
 }

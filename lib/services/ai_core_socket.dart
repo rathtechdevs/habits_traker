@@ -24,6 +24,7 @@ class AICoreSocket {
   final _aiDoneController    = StreamController<String>.broadcast();
   final _commandController   = StreamController<Map<String, dynamic>>.broadcast();
   final _wakeController      = StreamController<Map<String, dynamic>>.broadcast();
+  final _volumeController    = StreamController<double>.broadcast();
 
   Stream<Map<String, dynamic>> get onStateUpdate  => _stateController.stream;
   Stream<Map<String, dynamic>> get onTranscript   => _transcriptController.stream;
@@ -31,6 +32,7 @@ class AICoreSocket {
   Stream<String>               get onAIDone       => _aiDoneController.stream;
   Stream<Map<String, dynamic>> get onCommand      => _commandController.stream;
   Stream<Map<String, dynamic>> get onWakeDetected => _wakeController.stream;
+  Stream<double>               get onAudioVolume  => _volumeController.stream;
 
   bool get isConnected => _connected;
 
@@ -103,6 +105,10 @@ class AICoreSocket {
         case 'model_switch':
           _stateController.add(msg);
           break;
+        case 'audio_volume':
+          final val = (msg['level'] as num?)?.toDouble() ?? 0.0;
+          _volumeController.add(val);
+          break;
         default:
           debugPrint('[AI-CORE] Unknown event: $type');
       }
@@ -142,6 +148,10 @@ class AICoreSocket {
     send({'type': 'stop_listening'});
   }
 
+  void manualWake() {
+    send({'type': 'manual_wake'});
+  }
+
   // ── Cleanup ───────────────────────────────────────────
   void disconnect() {
     _reconnectTimer?.cancel();
@@ -157,5 +167,6 @@ class AICoreSocket {
     _aiDoneController.close();
     _commandController.close();
     _wakeController.close();
+    _volumeController.close();
   }
 }

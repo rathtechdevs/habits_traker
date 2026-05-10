@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../models/neuro_core_state.dart';
 import '../providers/neuro_core_provider.dart';
 import '../widgets/neuro_orb_widget.dart';
+import '../widgets/cyber_terminal_widget.dart';
 
 class NeuroCoreAssistantSheet extends ConsumerStatefulWidget {
   const NeuroCoreAssistantSheet({super.key});
@@ -153,7 +154,7 @@ class _NeuroCoreAssistantSheetState extends ConsumerState<NeuroCoreAssistantShee
 
           const SizedBox(height: 12),
 
-          // Glowing Neuro Core Orb Widget
+          // 🌌 Master Viewport Interaction Grid
           Expanded(
             child: Center(
               child: NeuroOrbWidget(state: state.assistantState, size: 100),
@@ -311,8 +312,13 @@ class _NeuroCoreAssistantSheetState extends ConsumerState<NeuroCoreAssistantShee
               child: ElevatedButton.icon(
                 onPressed: () {
                   final text = _promptController.text.trim();
-                  notifier.sendTextQuery(text.isEmpty ? "Hey Winsy" : text);
-                  _promptController.clear();
+                  if (text.isEmpty) {
+                    // 🚀 HARDWARE ACTIVATE: Tell Python to Open Mic Immediately!
+                    ref.read(neuroCoreProvider.notifier).triggerManualWake();
+                  } else {
+                    ref.read(neuroCoreProvider.notifier).sendTextQuery(text);
+                    _promptController.clear();
+                  }
                 },
                 icon: const Icon(Icons.bolt, color: Colors.black, size: 16),
                 label: const Text(

@@ -51,13 +51,21 @@ async def on_wake_detected(model_key: str, raw_text: str):
         "spoken": activation,
     })
 
-    # Enter full listening mode for a conversation turn
-    sm.set_state(SystemState.LISTENING)
-    await websocket_server.broadcast({"type": "state_update", "state": "listening"})
+    # ── Enter Continuous Conversation Loop ────────────────
+    while True:
+        sm.set_state(SystemState.LISTENING)
+        await websocket_server.broadcast({"type": "state_update", "state": "listening"})
 
-    text = se.listen_once()
-    if text:
+        text = se.listen_once()
+        
+        # If user remains silent or doesn't respond, break and go to sleep
+        if not text:
+            log.info("🔇 No follow-up detected. Exiting continuous mode.")
+            break
+
+        log.info(f"💬 Follow-up heard: \"{text}\"")
         await websocket_server.broadcast({"type": "transcript", "text": text, "final": True})
+        
         result = await router.route(text, websocket_server._user_context)
 
         if result["type"] == "response":
@@ -71,6 +79,11 @@ async def on_wake_detected(model_key: str, raw_text: str):
                 "spoken": result["spoken"],
             })
 
+        # 🔇 WAIT FOR AUDIO COMPLETION before reopening microphone
+        while tts_engine.is_speaking:
+            await asyncio.sleep(0.2)
+
+    # Exited loop naturally after silence
     sm.set_state(SystemState.COOLDOWN)
     await asyncio.sleep(1)  # brief cooldown before re-entering low-power
 
@@ -84,12 +97,35 @@ def wake_callback_sync(model_key: str, raw_text: str):
         pass
 
 
+async def on_manual_wake_trigger():
+    """Async handler for UI-driven manual wake activations."""
+    # Use the currently active state manager model or fall back to Winsy default
+    model_key = sm.snapshot().get("active_model") or "winsy"
+    log.info("⚡ Received manual UI override wake signal. Bypassing Wake Word.")
+    await on_wake_detected(model_key, "[manual activation]")
+
+
 # ── Global instances ───────────────────────────────────
 se     = SpeechEngine()
 mm     = ModelManager()
 ce     = ConversationEngine(mm)
 router = AIRouter(mm, ce)
 we     = WakeEngine(se)
+
+# ── Hook Real-time Audio Volume Streaming ───────────────
+def on_volume_stream(rms_level: float):
+    """Streams raw volume level asynchronously to the websocket server."""
+    try:
+        loop = asyncio.get_running_loop()
+        # Fire and forget: broadcast raw value to Flutter
+        asyncio.run_coroutine_threadsafe(
+            websocket_server.broadcast({"type": "audio_volume", "level": rms_level}),
+            loop
+        )
+    except Exception:
+        pass # Ignore broadcast errors outside main thread loops
+
+se.on_volume_change = on_volume_stream
 
 
 async def main():
@@ -119,6 +155,7 @@ async def main():
 
     # 5. Register dependencies for WebSocket handler
     websocket_server.set_dependencies(router, mm, we, ce)
+    websocket_server._manual_wake_handler = on_manual_wake_trigger
 
     sm.set_state(SystemState.IDLE)
     tts_engine.speak_async("Neural core online. All systems ready.")

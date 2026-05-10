@@ -29,6 +29,7 @@ class SpeechEngine:
         self._recognizer = sr.Recognizer()
         self._recognizer.energy_threshold = ENERGY_THRESHOLD
         self._stop_event = threading.Event()
+        self.on_volume_change = None  # Callback hook for real-time volume (rms: float) -> None
 
     def calibrate(self):
         """Record a brief ambient sample to estimate noise floor."""
@@ -45,8 +46,8 @@ class SpeechEngine:
 
     def listen_once(self) -> str | None:
         """
-        Block until one phrase is captured. Returns recognized text or None.
-        Skips while TTS is speaking.
+        Captures a single spoken phrase dynamically by monitoring energy levels.
+        Returns text immediately when silence is detected.
         """
         # Wait until TTS finishes
         while tts_engine.is_speaking:
@@ -54,20 +55,62 @@ class SpeechEngine:
             if self._stop_event.is_set():
                 return None
 
-        try:
-            log.debug("Mic open — recording…")
-            # Record up to LISTEN_TIMEOUT seconds
-            frames = sd.rec(
-                int(SAMPLE_RATE * LISTEN_TIMEOUT),
-                samplerate=SAMPLE_RATE,
-                channels=CHANNELS,
-                dtype='int16',
-            )
-            # Wait for silence-based stop or full timeout
-            sd.wait()
+        log.debug("Mic open — listening for voice activity…")
+        
+        # High-Resolution chunks (0.1s) for butter-smooth visualization
+        chunk_seconds = 0.1
+        chunk_size = int(SAMPLE_RATE * chunk_seconds)
+        
+        audio_chunks = []
+        silent_chunks = 0
+        is_recording_voice = False
+        
+        silence_threshold = self._recognizer.energy_threshold
+        # 15 chunks of 0.1s = 1.5 seconds of silence limit
+        max_silence_chunks = 15 
+        # 100 chunks of 0.1s = 10 seconds maximum safe record limit
+        max_total_chunks = 100 
 
-            if self._stop_event.is_set():
+        try:
+            with sd.InputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype='int16') as stream:
+                for _ in range(max_total_chunks):
+                    if self._stop_event.is_set():
+                        return None
+
+                    # 🚨 ABSOLUTE KILL-SWITCH: If AI suddenly starts talking, ABORT stream instantly!
+                    if tts_engine.is_speaking:
+                        log.debug("🔇 TTS started mid-record — self-terminating microphone thread.")
+                        return None
+                        
+                    chunk, overflowed = stream.read(chunk_size)
+                    audio_chunks.append(chunk)
+                    
+                    rms = float(np.abs(chunk).mean())
+                    
+                    # 📡 STREAM LIVE VOLUME TO CALLBACK 
+                    if self.on_volume_change:
+                        self.on_volume_change(rms)
+                    
+                    if rms > silence_threshold:
+                        is_recording_voice = True
+                        silent_chunks = 0
+                    else:
+                        if is_recording_voice:
+                            silent_chunks += 1
+                            
+                    if is_recording_voice and silent_chunks >= max_silence_chunks:
+                        log.debug("Silence detected — ending capture.")
+                        break
+
+            # Zero out volume once recording phase is over
+            if self.on_volume_change:
+                self.on_volume_change(0.0)
+
+            if not audio_chunks or not is_recording_voice:
                 return None
+
+            # Combine all chunks into a single Numpy array
+            combined = np.concatenate(audio_chunks, axis=0)
 
             # Convert numpy → WAV bytes → AudioData for speech_recognition
             wav_buffer = io.BytesIO()
@@ -75,7 +118,7 @@ class SpeechEngine:
                 wf.setnchannels(CHANNELS)
                 wf.setsampwidth(2)  # 16-bit
                 wf.setframerate(SAMPLE_RATE)
-                wf.writeframes(frames.tobytes())
+                wf.writeframes(combined.tobytes())
 
             wav_buffer.seek(0)
             with sr.AudioFile(wav_buffer) as source:

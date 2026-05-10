@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/theme/app_theme.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/neuro_core_state.dart';
+import '../providers/neuro_core_provider.dart';
 
 /// 🌌 Ultimate Cinematographic Visual Engine for the AI Core Orb.
 /// Natively processes all 12 states for distinct visual signatures!
-class NeuroOrbWidget extends StatelessWidget {
+class NeuroOrbWidget extends ConsumerWidget {
   final NeuroAssistantState state;
   final double size;
 
@@ -16,7 +18,15 @@ class NeuroOrbWidget extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 🎙️ Tap into Real-time dynamic volume stream
+    final volume = ref.watch(neuroCoreProvider.select((s) => s.currentVolume));
+    
+    // Calculate a dynamic physics scale based on real-time volume amplitude.
+    // RMS levels usually hover 0-5000. We normalize to get a max boost of 30-40% extra expansion.
+    final bool isActiveMic = (state == NeuroAssistantState.listening || state == NeuroAssistantState.wakeWordDetected);
+    final double dynamicScale = isActiveMic ? (1.0 + (volume.clamp(0, 4000) / 4000 * 0.4)) : 1.0;
+
     Color coreColor;
     Color glowColor;
     IconData centerIcon;
@@ -136,11 +146,16 @@ class NeuroOrbWidget extends StatelessWidget {
         break;
     }
 
-    return Center(
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // 🌊 Sonic Ripple Ring (Exclusive to Listening/Speaking Phase)
+    // 📡 MASTER RETURN GRID
+    return AnimatedScale(
+      scale: dynamicScale,
+      duration: const Duration(milliseconds: 100), // Snappy, reactive timing
+      curve: Curves.easeOutCubic,
+      child: Center(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // 🌊 Sonic Ripple Ring (Exclusive to Listening/Speaking Phase)
           if(state == NeuroAssistantState.listening || state == NeuroAssistantState.speaking)
              Container(
               width: size + 80,
@@ -258,6 +273,7 @@ class NeuroOrbWidget extends StatelessWidget {
               ),
         ],
       ),
+     ),
     );
   }
 }

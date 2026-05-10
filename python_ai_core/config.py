@@ -21,9 +21,9 @@ DEFAULT_MODEL = "winsy"
 
 # ── Wake Words ─────────────────────────────────────────
 WAKE_WORDS = {
-    "winsy":   ["hey winsy", "winsy"],
-    "friday":  ["hey friday", "friday"],
-    "007":     ["007", "double oh seven"],
+    "winsy":   ["hey winsy", "winsy", "hey wincy", "wincy", "quincy", "kevin singh", "kavin singh"],
+    "friday":  ["hey friday", "friday", "hi friday"],
+    "007":     ["007", "double oh seven", "double o seven"],
     "008":     ["008", "double oh eight"],
     "global":  ["wake up daddy's home", "wake up", "daddy"],
 }

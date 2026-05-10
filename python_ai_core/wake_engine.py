@@ -45,6 +45,12 @@ class WakeEngine:
     def _loop(self):
         sm.set_state(SystemState.LOW_POWER_LISTENING)
         while self._running:
+            # 🔇 SAFETY INTERLOCK: Surrender control if system is speaking OR in active conversation
+            if tts_engine.is_speaking or sm.state not in [SystemState.LOW_POWER_LISTENING, SystemState.IDLE]:
+                import time
+                time.sleep(0.2) # High-frequency check for return-to-sleep
+                continue
+
             text = self._se.listen_once()
             if text is None:
                 continue

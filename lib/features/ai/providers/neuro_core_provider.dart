@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../services/ai_core_socket.dart';
@@ -40,23 +41,57 @@ class NeuroCoreViewModel extends StateNotifier<NeuroCoreState> {
         // Try relative to the executable
         final altPath = 'python_ai_core/main.py';
         if (File(altPath).existsSync()) {
-          _pythonProcess = await Process.start('python', [altPath]);
+          _pythonProcess = await Process.start(
+            'python', 
+            [altPath],
+            environment: {'PYTHONIOENCODING': 'utf-8'}
+          );
         } else {
           debugPrint('[NEURO] Python script not found at $scriptPath or $altPath');
           state = state.copyWith(assistantState: NeuroAssistantState.error);
           return;
         }
       } else {
-        _pythonProcess = await Process.start('python', [scriptPath]);
+        _pythonProcess = await Process.start(
+          'python', 
+          [scriptPath],
+          environment: {'PYTHONIOENCODING': 'utf-8'}
+        );
       }
 
-      // Log Python stdout for debugging
-      _pythonProcess!.stdout.transform(const SystemEncoding().decoder).listen(
-        (line) => debugPrint('[PY-CORE] $line'),
-      );
-      _pythonProcess!.stderr.transform(const SystemEncoding().decoder).listen(
-        (line) => debugPrint('[PY-ERR] $line'),
-      );
+      // Log Python stdout for debugging using explicit UTF8 decoder and push to visual cache
+      _pythonProcess!.stdout.transform(utf8.decoder).listen((data) {
+        final lines = data.split('\n');
+        for (final line in lines) {
+          final trimmed = line.trim();
+          if (trimmed.isEmpty) continue;
+          
+          debugPrint('[PY-CORE] $trimmed');
+          final updatedLogs = List<String>.from(state.coreLogs)..add('[SYS] $trimmed');
+          // Keep memory footprint low (last 60 lines)
+          if (updatedLogs.length > 60) updatedLogs.removeAt(0);
+          
+          if (mounted) {
+            state = state.copyWith(coreLogs: updatedLogs);
+          }
+        }
+      });
+
+      _pythonProcess!.stderr.transform(utf8.decoder).listen((data) {
+        final lines = data.split('\n');
+        for (final line in lines) {
+          final trimmed = line.trim();
+          if (trimmed.isEmpty) continue;
+
+          debugPrint('[PY-ERR] $trimmed');
+          final updatedLogs = List<String>.from(state.coreLogs)..add('[ERR] $trimmed');
+          if (updatedLogs.length > 60) updatedLogs.removeAt(0);
+          
+          if (mounted) {
+            state = state.copyWith(coreLogs: updatedLogs);
+          }
+        }
+      });
 
       debugPrint('[NEURO] Python AI Core launched (PID: ${_pythonProcess!.pid})');
 
@@ -94,6 +129,13 @@ class NeuroCoreViewModel extends StateNotifier<NeuroCoreState> {
       if (!mounted) return;
       final text = msg['text'] as String? ?? '';
       state = state.copyWith(currentTranscript: text);
+    }));
+
+    // Live volume updates for visualizers
+    _subs.add(_socket.onAudioVolume.listen((level) {
+      if (!mounted) return;
+      // Update immediately so UI animation system can drive scale
+      state = state.copyWith(currentVolume: level);
     }));
 
     // Streaming AI response chunks
@@ -171,6 +213,14 @@ class NeuroCoreViewModel extends StateNotifier<NeuroCoreState> {
       assistantState: NeuroAssistantState.thinking,
     );
     _socket.sendText(text);
+  }
+
+  void triggerManualWake() {
+    state = state.copyWith(
+      currentTranscript: '🔄 ACTIVATING CORE...',
+      lastAIResponse: '',
+    );
+    _socket.manualWake();
   }
 
   void switchModel(String modelKey) {
