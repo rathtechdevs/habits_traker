@@ -34,32 +34,28 @@ class NeuroCoreViewModel extends StateNotifier<NeuroCoreState> {
     try {
       state = state.copyWith(assistantState: NeuroAssistantState.initializing);
 
-      // Launch python_ai_core/main.py as a background process
-      final projectRoot = Directory.current.path;
-      final scriptPath = '$projectRoot/python_ai_core/main.py';
+      // 📍 Define EXACT absolute path on your workstation!
+      const rootDir = r'd:\rath_tech_projects\rath_tech_habbit_tracker';
+      final scriptPath = '$rootDir\\python_ai_core\\main.py';
+      final workingDir = '$rootDir\\python_ai_core';
 
-      // Check if the script exists
-      if (!File(scriptPath).existsSync()) {
-        // Try relative to the executable
-        final altPath = 'python_ai_core/main.py';
-        if (File(altPath).existsSync()) {
-          _pythonProcess = await Process.start(
-            'python', 
-            [altPath],
-            environment: {'PYTHONIOENCODING': 'utf-8'}
-          );
-        } else {
-          debugPrint('[NEURO] Python script not found at $scriptPath or $altPath. Resorting to raw connection.');
-          // Do not abort! Try connecting anyway, maybe python is running externally!
-          _connectSocket();
-          return;
-        }
-      } else {
+      debugPrint('[NEURO] Resolving Python engine at $scriptPath');
+
+      if (await File(scriptPath).exists()) {
+        // 🕵️‍♂️ Spawn INVISIBLY! This captures stdout without opening any external CMD!
         _pythonProcess = await Process.start(
           'python', 
           [scriptPath],
-          environment: {'PYTHONIOENCODING': 'utf-8'}
+          workingDirectory: workingDir,
+          runInShell: false, // GUARANTEED HIDDEN IN BACKGROUND!
+          environment: {
+            'PYTHONUTF8': '1', // Fix emoji/unicode encoding crashes
+          },
         );
+      } else {
+        debugPrint('[NEURO] AI Script path invalid. Resorted to standalone connect.');
+        _connectSocket();
+        return;
       }
 
       // Log Python stdout for debugging using explicit UTF8 decoder and push to visual cache
