@@ -51,23 +51,30 @@ class AIRouter:
             if any(t in lower for t in triggers):
                 ok = await self._mm.switch_to(model_key)
                 msg = f"⚡ {info['label']} activated." if ok else f"Failed to load {info['label']}."
-                tts_engine.speak_async(msg)
+                tts_engine.speak_async(msg, model_key)
                 return {"type": "command", "action": f"switch:{model_key}", "spoken": msg}
 
-        # ── Check for physical system/automation commands ──────────
-        if "open " in lower:
+        # ── Check for physical system/automation commands (LOCKED DOWN FROM WINSY) ──────────
+        is_os_intent = "open " in lower or "close " in lower or "shutdown" in lower or "turn off" in lower
+        if self._mm.current_model_key != "winsy" and is_os_intent:
             success = CommandRouter.execute_system_command(lower)
             if success:
-                msg = f"⚡ Launching target asset, Boss."
-                tts_engine.speak_async(msg)
+                msg = "⚡ Executing System Operation, Boss."
+                if "shutdown" in lower or "turn off" in lower:
+                    msg = "🚨 Critical Directive Received. Initiating system shutdown sequence. Goodbye Commander."
+                elif "close" in lower:
+                    msg = "✅ Termination command processed."
+                
+                tts_engine.speak_async(msg, self._mm.current_model_key)
                 return {"type": "command", "action": "system:launch", "spoken": msg}
 
-        # ── Check for built-in system navigation commands ─────────
-        for trigger, action in COMMANDS.items():
-            if trigger in lower:
-                msg = f"⚡ Executing: {trigger}."
-                tts_engine.speak_async(msg)
-                return {"type": "command", "action": action, "spoken": msg}
+        # ── Check for built-in system navigation commands (LOCKED DOWN FROM WINSY) ─────────
+        if self._mm.current_model_key != "winsy":
+            for trigger, action in COMMANDS.items():
+                if trigger in lower:
+                    msg = f"⚡ Executing: {trigger}."
+                    tts_engine.speak_async(msg, self._mm.current_model_key)
+                    return {"type": "command", "action": action, "spoken": msg}
 
         # ── Fall through to LLM conversation ───────────
         sm.set_state(SystemState.THINKING)
@@ -105,7 +112,7 @@ class AIRouter:
                 raise ValueError("Ollama generation resulted in zero length response.")
 
             sm.set_state(SystemState.SPEAKING)
-            tts_engine.speak_async(full)
+            tts_engine.speak_async(full, self._mm.current_model_key)
 
             sm.set_state(SystemState.COOLDOWN)
             return {
@@ -120,7 +127,7 @@ class AIRouter:
             error_msg = "⚠️ Neural pathway severed. Is Ollama running in the background, Boss?"
             
             sm.set_state(SystemState.ERROR)
-            tts_engine.speak_async(error_msg)
+            tts_engine.speak_async(error_msg, self._mm.current_model_key)
             
             # Return formatted error chunk so the UI doesn't freeze!
             return {"type": "response", "text": error_msg, "chunks": [error_msg]}

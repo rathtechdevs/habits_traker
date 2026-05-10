@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'cyber_terminal_widget.dart';
+import '../providers/neuro_core_provider.dart';
+import '../models/neuro_core_state.dart';
 
 /// 🛸 HIGH-END FLOATING TERMINAL SYSTEM
 /// Provides an advanced, OS-level movable and resizable window overlay.
@@ -119,6 +121,23 @@ class _FloatingCyberTerminalState extends State<FloatingCyberTerminal> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        // 📌 PIN ICON
+                        Consumer(
+                          builder: (context, ref, child) {
+                            final isPinned = ref.watch(neuroCoreProvider.select((s) => s.isTerminalPinned));
+                            return IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              icon: Icon(
+                                isPinned ? Icons.push_pin : Icons.push_pin_outlined, 
+                                color: isPinned ? Colors.orangeAccent : Colors.cyanAccent.withOpacity(0.6), 
+                                size: 14
+                              ),
+                              onPressed: () => ref.read(neuroCoreProvider.notifier).toggleTerminalPin(),
+                            );
+                          }
+                        ),
+                        const SizedBox(width: 12),
                         // MINIMIZE ICON
                         IconButton(
                           padding: EdgeInsets.zero,
@@ -138,11 +157,46 @@ class _FloatingCyberTerminalState extends State<FloatingCyberTerminal> {
                     ),
                   ),
                 ),
-                // LIVE SCROLLING LOGS VIEW
-                const Expanded(
+                // 💬 DYNAMIC LIVE CHAT STREAM
+                Expanded(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(10)),
-                    child: CyberTerminalOverlay(targetModel: ""),
+                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
+                    child: Consumer(
+                      builder: (context, ref, child) {
+                        final state = ref.watch(neuroCoreProvider);
+                        final cyan = const Color(0xFF00FFFF);
+                        
+                        return Container(
+                          padding: const EdgeInsets.all(10),
+                          color: Colors.black.withOpacity(0.6),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (state.currentTranscript.isNotEmpty) ...[
+                                  _buildBubble("USER_CMD", state.currentTranscript, Colors.white70, cyan),
+                                  const SizedBox(height: 8),
+                                ],
+                                if (state.lastAIResponse.isNotEmpty) ...[
+                                  _buildBubble("${state.activeModel.toUpperCase()}_RSP", state.lastAIResponse, cyan, cyan),
+                                ],
+                                
+                                if (state.currentTranscript.isEmpty && state.lastAIResponse.isEmpty)
+                                  Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 16),
+                                      child: Text(
+                                        "> STANDBY_MODE...",
+                                        style: TextStyle(color: cyan.withOpacity(0.3), fontSize: 8, fontFamily: "monospace"),
+                                      ),
+                                    ),
+                                  ).animate(onPlay: (c)=>c.repeat()).shimmer(duration: 2.seconds),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],
@@ -174,6 +228,32 @@ class _FloatingCyberTerminalState extends State<FloatingCyberTerminal> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // 🛡️ MINI MESSAGE BUBBLE RENDERER
+  Widget _buildBubble(String label, String content, Color textColor, Color accent) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: accent.withOpacity(0.05),
+        border: Border(left: BorderSide(color: accent.withOpacity(0.5), width: 1.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(color: accent.withOpacity(0.7), fontSize: 7, fontWeight: FontWeight.bold, fontFamily: "monospace"),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            content,
+            style: TextStyle(color: textColor, fontSize: 11, height: 1.3, fontFamily: "monospace"),
+          ),
+        ],
       ),
     );
   }

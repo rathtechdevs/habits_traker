@@ -81,14 +81,17 @@ class _CyberTerminalOverlayState extends ConsumerState<CyberTerminalOverlay> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    "SYSTEM ENGINE :: LIVE_STREAM_PIPE_STDOUT",
-                    style: const TextStyle(
-                      color: Colors.cyanAccent,
-                      fontFamily: "monospace",
-                      fontSize: 8,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5
+                  Expanded(
+                    child: Text(
+                      "SYSTEM_LOG_FEED",
+                      style: const TextStyle(
+                        color: Colors.cyanAccent,
+                        fontFamily: "monospace",
+                        fontSize: 8,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],

@@ -41,7 +41,7 @@ async def on_wake_detected(model_key: str, raw_text: str):
 
     # Speak activation line
     activation = f"⚡ {label} online, Boss."
-    tts_engine.speak_async(activation)
+    tts_engine.speak_async(activation, model_key)
 
     # Broadcast to Flutter
     await websocket_server.broadcast({
@@ -67,9 +67,9 @@ async def on_wake_detected(model_key: str, raw_text: str):
         
         # 🛑 DEACTIVATION SEQUENCE: Exit loop ONLY upon direct order
         stop_triggers = ["stop now", "deactivate", "go to sleep", f"stop {label.lower()}", f"deactivate {label.lower()}"]
-        if any(stop in clean_text for stop in stop_triggers) or clean_text in ["stop", "exit"]:
+        if any(stop in clean_text for stop in stop_triggers) or clean_text in ["stop", "exit"] or clean_text.startswith("stop ") or clean_text.startswith("deactivate "):
             log.info(f"🛑 Received deactivation directive: '{clean_text}'. Putting system to sleep.")
-            tts_engine.speak_async(f"Understood Boss. {label} entering low-power mode now.")
+            tts_engine.speak_async(f"Understood Boss. {label} entering low-power mode now.", model_key)
             # Wait for goodbye message
             while tts_engine.is_speaking:
                 await asyncio.sleep(0.1)
@@ -162,34 +162,40 @@ async def main():
     log.info("  NeuroHabit AI OS — Booting…")
     log.info("=" * 50)
 
-    # 1. Calibrate microphone
+    # 🚀 STEP 1: IMMEDIATE NETWORK ACTIVATION
+    # We MUST open the socket first so Flutter connects instantly and doesn't show error!
+    websocket_server.set_dependencies(router, mm, we, ce)
+    websocket_server._manual_wake_handler = on_manual_wake_trigger
+    await websocket_server.start_server()
+    log.info("✅ Network port bound. Clients can now connect.")
+
+    # 2. Calibrate microphone
     se.calibrate()
 
-    # 2. Check Ollama
+    # 3. Check Ollama
     ollama_ok = await mm.check_ollama()
     if ollama_ok:
         log.info("✅ Ollama is reachable.")
         available = await mm.list_available_models()
         log.info(f"Available models: {available}")
 
-        # 3. Warm default model
+        # 4. Warm default model (High latency task)
         await mm.warmup(DEFAULT_MODEL)
     else:
         log.warning("⚠️ Ollama is offline. AI features will be limited.")
 
-    # 4. Register wake callback and start background listener
+    # 5. Register wake callback and start background listener
     we.set_callback(wake_callback_sync)
     we.start()
 
-    # 5. Register dependencies for WebSocket handler
-    websocket_server.set_dependencies(router, mm, we, ce)
-    websocket_server._manual_wake_handler = on_manual_wake_trigger
-
     sm.set_state(SystemState.IDLE)
     tts_engine.speak_async("Neural core online. All systems ready.")
-
-    # 6. Start WebSocket server (blocks forever)
-    await websocket_server.start_server()
+    
+    log.info("💡 Systems ready. Awaiting interaction...")
+    
+    # 🛑 STEP 6: INFINITE BLOCK
+    # Since we detached the server start, we must now hold the thread alive forever.
+    await asyncio.Future()
 
 
 def enforce_single_instance():

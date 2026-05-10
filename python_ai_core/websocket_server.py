@@ -156,12 +156,12 @@ async def _handle_client(ws: websockets.WebSocketServerProtocol):
 
 
 async def start_server():
-    """Start the WebSocket server and register the state-change broadcaster."""
+    """Starts the WebSocket server asynchronously and returns immediately."""
     global main_loop
     main_loop = asyncio.get_running_loop()
     
     sm.add_listener(_sync_broadcast)
 
     server = await websockets.serve(_handle_client, WS_HOST, WS_PORT)
-    log.info(f"⚡ WebSocket server live on ws://{WS_HOST}:{WS_PORT}")
-    await server.wait_closed()
+    log.info(f"⚡ WebSocket server active on ws://{WS_HOST}:{WS_PORT}")
+    return server

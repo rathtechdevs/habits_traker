@@ -33,161 +33,341 @@ class AISettingsScreen extends ConsumerWidget {
         iconTheme: const IconThemeData(color: Colors.white70),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(vertical: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Connection Status ───────────────────
-            _buildSection(
-              'SYSTEM STATUS',
-              child: Row(
+            // ── AI AGENT ROSTER (Premium Dashboard Header) ──
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: _buildSectionHeader('ELITE AI ROSTER'),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 200,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: state.pythonCoreConnected ? Colors.greenAccent : Colors.redAccent,
-                      boxShadow: [
-                        BoxShadow(
-                          color: (state.pythonCoreConnected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.5),
-                          blurRadius: 8,
+                  _buildAgentProfileCard(
+                    name: 'WINSY',
+                    role: 'PRIME MOTIVATOR',
+                    power: 'Emotional Intelligence • Multilingual Support',
+                    usage: 'Talk about your day, get habit motivation in Tamil/Tanglish.',
+                    gradient: [Colors.cyanAccent, Colors.blue],
+                    icon: Icons.auto_awesome,
+                  ),
+                  _buildAgentProfileCard(
+                    name: '007',
+                    role: 'OS OVERLORD',
+                    power: 'Total App Autonomy • Command Protocol',
+                    usage: 'Ask to create/delete tasks, switch screens, and execute app commands.',
+                    gradient: [Colors.greenAccent, Colors.teal],
+                    icon: Icons.security,
+                  ),
+                  _buildAgentProfileCard(
+                    name: 'FRIDAY',
+                    role: 'SMART THINKER',
+                    power: 'Deep Reasoning • Advanced Logic',
+                    usage: 'Perfect for solving problems, analyzing habits, and complex discussions.',
+                    gradient: [Colors.purpleAccent, Colors.deepPurple],
+                    icon: Icons.psychology,
+                  ),
+                  _buildAgentProfileCard(
+                    name: '008',
+                    role: 'SWIFT STRIKE',
+                    power: 'Low-Latency Retrieval • Quick Responses',
+                    usage: 'Best for short, lightning-fast queries without lag.',
+                    gradient: [Colors.orangeAccent, Colors.deepOrange],
+                    icon: Icons.bolt,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── Connection Status ───────────────────
+                  _buildSection(
+                    'SYSTEM STATUS',
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: state.pythonCoreConnected ? Colors.greenAccent : Colors.redAccent,
+                            boxShadow: [
+                              BoxShadow(
+                                color: (state.pythonCoreConnected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.5),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          state.pythonCoreConnected ? 'NEURAL CORE ONLINE' : 'NEURAL CORE OFFLINE',
+                          style: TextStyle(
+                            color: state.pythonCoreConnected ? Colors.greenAccent : Colors.redAccent,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.5,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    state.pythonCoreConnected ? 'NEURAL CORE ONLINE' : 'NEURAL CORE OFFLINE',
-                    style: TextStyle(
-                      color: state.pythonCoreConnected ? Colors.greenAccent : Colors.redAccent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
+                  const SizedBox(height: 24),
+
+                  // ── AI Model Selection ─────────────────
+                  _buildSection(
+                    'ACTIVE AI MODEL',
+                    child: Column(
+                      children: [
+                        _buildModelTile(
+                          'WINSY',
+                          'qwen2.5:3b',
+                          'Multilingual • Tamil • Motivation',
+                          Icons.auto_awesome,
+                          Colors.cyanAccent,
+                          state.activeModel == 'winsy',
+                          () => notifier.switchModel('winsy'),
+                        ),
+                        _buildModelTile(
+                          'FRIDAY',
+                          'gemma3:4b',
+                          'Smart Reasoning • Conversations',
+                          Icons.psychology,
+                          Colors.purpleAccent,
+                          state.activeModel == 'friday',
+                          () => notifier.switchModel('friday'),
+                        ),
+                        _buildModelTile(
+                          '007',
+                          'qwen2.5:3b',
+                          'Elite Agentic Commander • App Control',
+                          Icons.security,
+                          Colors.greenAccent,
+                          state.activeModel == '007',
+                          () => notifier.switchModel('007'),
+                        ),
+                        _buildModelTile(
+                          '008',
+                          'phi',
+                          'Lightweight • Quick Responses',
+                          Icons.bolt,
+                          Colors.orangeAccent,
+                          state.activeModel == '008',
+                          () => notifier.switchModel('008'),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
+                  const SizedBox(height: 24),
 
-            // ── AI Model Selection ─────────────────
-            _buildSection(
-              'AI MODEL',
-              child: Column(
-                children: [
-                  _buildModelTile(
-                    'WINSY',
-                    'qwen2.5:3b',
-                    'Multilingual • Tamil • Motivation',
-                    Icons.auto_awesome,
-                    Colors.cyanAccent,
-                    state.activeModel == 'winsy',
-                    () => notifier.switchModel('winsy'),
+                  // ── Personality Mode ───────────────────
+                  _buildSection(
+                    'PERSONALITY MODE',
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _buildPersonalityChip('Master Mind', '🧠', state.personality, notifier),
+                        _buildPersonalityChip('Friendly', '😊', state.personality, notifier),
+                        _buildPersonalityChip('Strict', '🎖️', state.personality, notifier),
+                        _buildPersonalityChip('Motivational', '🔥', state.personality, notifier),
+                        _buildPersonalityChip('Professional', '💼', state.personality, notifier),
+                      ],
+                    ),
                   ),
-                  _buildModelTile(
-                    'FRIDAY',
-                    'gemma3:4b',
-                    'Smart Reasoning • Conversations',
-                    Icons.psychology,
-                    Colors.purpleAccent,
-                    state.activeModel == 'friday',
-                    () => notifier.switchModel('friday'),
+                  const SizedBox(height: 24),
+
+                  // ── Language ───────────────────────────
+                  _buildSection(
+                    'RESPONSE LANGUAGE',
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _buildLanguageChip(NeuroCoreLanguage.autoDetect, 'AUTO DETECT', state.language, notifier),
+                        _buildLanguageChip(NeuroCoreLanguage.english, 'ENGLISH', state.language, notifier),
+                        _buildLanguageChip(NeuroCoreLanguage.tamil, 'தமிழ்', state.language, notifier),
+                        _buildLanguageChip(NeuroCoreLanguage.tanglish, 'TANGLISH', state.language, notifier),
+                      ],
+                    ),
                   ),
-                  _buildModelTile(
-                    '007',
-                    'deepseek-coder',
-                    'Code Generation • Debugging',
-                    Icons.code,
-                    Colors.greenAccent,
-                    state.activeModel == '007',
-                    () => notifier.switchModel('007'),
+                  const SizedBox(height: 24),
+
+                  // ── Wake Words Reference ───────────────
+                  _buildSection(
+                    'WAKE WORD COMMANDS',
+                    child: Column(
+                      children: [
+                        _buildWakeWordRow('"Activate Winsy"', 'Activates Prime Assistant'),
+                        _buildWakeWordRow('"Activate 007"', 'Activates Elite Commander'),
+                        _buildWakeWordRow('"Activate Friday"', 'Activates Smart Reasoner'),
+                        _buildWakeWordRow('"Activate 008"', 'Activates Quick Response'),
+                      ],
+                    ),
                   ),
-                  _buildModelTile(
-                    '008',
-                    'phi',
-                    'Lightweight • Quick Responses',
-                    Icons.flash_on,
-                    Colors.orangeAccent,
-                    state.activeModel == '008',
-                    () => notifier.switchModel('008'),
+                  const SizedBox(height: 24),
+
+                  // ── Continuous Listening Toggle ─────────
+                  _buildSection(
+                    'LISTENING MODE',
+                    child: SwitchListTile(
+                      title: const Text(
+                        'Continuous Background Listening',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      subtitle: const Text(
+                        'Keep microphone active for wake words',
+                        style: TextStyle(color: Colors.white30, fontSize: 11),
+                      ),
+                      value: state.isContinuousListening,
+                      onChanged: (_) => notifier.toggleContinuousListening(),
+                      activeColor: AppTheme.vaporwavePrimary,
+                      contentPadding: EdgeInsets.zero,
+                    ),
                   ),
+                  const SizedBox(height: 40),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-
-            // ── Personality Mode ───────────────────
-            _buildSection(
-              'PERSONALITY MODE',
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildPersonalityChip('Tony Stark', '🦾', state.personality, notifier),
-                  _buildPersonalityChip('Friendly', '😊', state.personality, notifier),
-                  _buildPersonalityChip('Strict', '🎖️', state.personality, notifier),
-                  _buildPersonalityChip('Motivational', '🔥', state.personality, notifier),
-                  _buildPersonalityChip('Professional', '💼', state.personality, notifier),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ── Language ───────────────────────────
-            _buildSection(
-              'RESPONSE LANGUAGE',
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildLanguageChip(NeuroCoreLanguage.autoDetect, 'AUTO DETECT', state.language, notifier),
-                  _buildLanguageChip(NeuroCoreLanguage.english, 'ENGLISH', state.language, notifier),
-                  _buildLanguageChip(NeuroCoreLanguage.tamil, 'தமிழ்', state.language, notifier),
-                  _buildLanguageChip(NeuroCoreLanguage.tanglish, 'TANGLISH', state.language, notifier),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ── Wake Words Reference ───────────────
-            _buildSection(
-              'WAKE WORD COMMANDS',
-              child: Column(
-                children: [
-                  _buildWakeWordRow('"Hey Winsy"', 'Activates Winsy (qwen2.5:3b)'),
-                  _buildWakeWordRow('"Hey Friday"', 'Activates Friday (gemma3:4b)'),
-                  _buildWakeWordRow('"007"', 'Activates Code Agent (deepseek)'),
-                  _buildWakeWordRow('"008"', 'Activates Quick Mode (phi)'),
-                  _buildWakeWordRow('"Wake up daddy\'s home"', 'Global activation'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ── Continuous Listening Toggle ─────────
-            _buildSection(
-              'LISTENING MODE',
-              child: SwitchListTile(
-                title: const Text(
-                  'Continuous Background Listening',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-                subtitle: const Text(
-                  'Keep microphone active for wake words',
-                  style: TextStyle(color: Colors.white30, fontSize: 11),
-                ),
-                value: state.isContinuousListening,
-                onChanged: (_) => notifier.toggleContinuousListening(),
-                activeColor: AppTheme.vaporwavePrimary,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-            const SizedBox(height: 40),
           ],
         ),
       ),
     );
+  }
+
+  // ── Section Header Utility ──────────────────────────
+  Widget _buildSectionHeader(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        color: AppTheme.vaporwavePrimary,
+        fontSize: 10,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 2,
+      ),
+    );
+  }
+
+  // ── PREMIUM AGENT CARD BUILDER ─────────────────────
+  Widget _buildAgentProfileCard({
+    required String name,
+    required String role,
+    required String power,
+    required String usage,
+    required List<Color> gradient,
+    required IconData icon,
+  }) {
+    return Container(
+      width: 280,
+      margin: const EdgeInsets.only(right: 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            gradient[0].withOpacity(0.15),
+            gradient[1].withOpacity(0.05),
+          ],
+        ),
+        border: Border.all(color: gradient[0].withOpacity(0.3), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: gradient[0].withOpacity(0.05),
+            blurRadius: 20,
+            spreadRadius: 2,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(
+          children: [
+            // Background decorative mesh/icon
+            Positioned(
+              right: -20,
+              bottom: -20,
+              child: Icon(
+                icon,
+                size: 100,
+                color: gradient[0].withOpacity(0.1),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: gradient[0].withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          name,
+                          style: TextStyle(
+                            color: gradient[0],
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.5,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      Icon(icon, color: gradient[0], size: 20),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    role,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    power,
+                    style: TextStyle(
+                      color: gradient[0].withOpacity(0.8),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  Divider(color: Colors.white.withOpacity(0.1)),
+                  Text(
+                    usage,
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 11,
+                      height: 1.3,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ).animate().fadeIn(duration: 500.ms).scale(begin: const Offset(0.95, 0.95));
   }
 
   // ── Reusable section header ─────────────────────────

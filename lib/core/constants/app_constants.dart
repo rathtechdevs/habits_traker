@@ -62,6 +62,7 @@ class RouteConstants {
   static const String profile = '/profile';
   static const String settings = '/settings';
   static const String createHabit = '/create-habit';
+  static const String documentation = '/documentation';
 }
 
 class ErrorMessages {

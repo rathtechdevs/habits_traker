@@ -151,6 +151,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'settings',
         builder: (context, state) => const AISettingsScreen(),
       ),
+      
+      // Documentation Route (Standalone - points to AI Guide)
+      GoRoute(
+        path: RouteConstants.documentation,
+        name: 'documentation',
+        builder: (context, state) => const AISettingsScreen(),
+      ),
     ],
     errorBuilder: (context, state) => ErrorScreen(error: state.error),
   );

@@ -45,7 +45,8 @@ class NeuroCoreState {
   final String personality;
   final bool pythonCoreConnected;
   final double currentVolume; // 🎙️ Real-time normalized mic volume (0.0 to 1.0 or raw RMS)
-  final List<String> coreLogs; // 📜 Live buffer of raw stdout/stderr from Python for visual terminal
+  final List<String> coreLogs; 
+  final bool isTerminalPinned; // 📌 Enables persistent floating terminal everywhere
 
   const NeuroCoreState({
     this.language = NeuroCoreLanguage.autoDetect,
@@ -58,6 +59,7 @@ class NeuroCoreState {
     this.pythonCoreConnected = false,
     this.currentVolume = 0.0,
     this.coreLogs = const [],
+    this.isTerminalPinned = false,
   });
 
   NeuroCoreState copyWith({
@@ -71,6 +73,7 @@ class NeuroCoreState {
     bool? pythonCoreConnected,
     double? currentVolume,
     List<String>? coreLogs,
+    bool? isTerminalPinned,
   }) {
     return NeuroCoreState(
       language: language ?? this.language,
@@ -83,6 +86,7 @@ class NeuroCoreState {
       pythonCoreConnected: pythonCoreConnected ?? this.pythonCoreConnected,
       currentVolume: currentVolume ?? this.currentVolume,
       coreLogs: coreLogs ?? this.coreLogs,
+      isTerminalPinned: isTerminalPinned ?? this.isTerminalPinned,
     );
   }
 }

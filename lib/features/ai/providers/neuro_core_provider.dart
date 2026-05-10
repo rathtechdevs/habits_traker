@@ -49,8 +49,9 @@ class NeuroCoreViewModel extends StateNotifier<NeuroCoreState> {
             environment: {'PYTHONIOENCODING': 'utf-8'}
           );
         } else {
-          debugPrint('[NEURO] Python script not found at $scriptPath or $altPath');
-          state = state.copyWith(assistantState: NeuroAssistantState.error);
+          debugPrint('[NEURO] Python script not found at $scriptPath or $altPath. Resorting to raw connection.');
+          // Do not abort! Try connecting anyway, maybe python is running externally!
+          _connectSocket();
           return;
         }
       } else {
@@ -102,8 +103,9 @@ class NeuroCoreViewModel extends StateNotifier<NeuroCoreState> {
       _connectSocket();
 
     } catch (e) {
-      debugPrint('[NEURO] Failed to launch Python core: $e');
-      state = state.copyWith(assistantState: NeuroAssistantState.error);
+      debugPrint('[NEURO] Failed to launch Python core: $e. Trying to connect anyway...');
+      // Always try connecting as a fallback!
+      _connectSocket();
     }
   }
 
@@ -280,6 +282,10 @@ class NeuroCoreViewModel extends StateNotifier<NeuroCoreState> {
   void toggleContinuousListening() {
     final nextVal = !state.isContinuousListening;
     state = state.copyWith(isContinuousListening: nextVal);
+  }
+
+  void toggleTerminalPin() {
+    state = state.copyWith(isTerminalPinned: !state.isTerminalPinned);
   }
 
   @override

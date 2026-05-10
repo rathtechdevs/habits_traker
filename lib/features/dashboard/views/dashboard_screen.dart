@@ -54,7 +54,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       // Auto-show the assistant sheet when Python detects a wake word
       AICoreSocket().onWakeDetected.listen((msg) {
         if (mounted) {
-          NeuroCoreAssistantSheet.show(context);
+          NeuroCoreAssistantHUD.show(context);
         }
       });
 
@@ -122,7 +122,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       floatingActionButton:
           FloatingActionButton(
                 onPressed: () {
-                  NeuroCoreAssistantSheet.show(context);
+                  NeuroCoreAssistantHUD.show(context);
                 },
                 backgroundColor: AppTheme.vaporwavePrimary,
                 elevation: 8,
@@ -209,7 +209,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           const AIInitializationOverlay(),
 
           // 🛸 ADVANCED FLOATING TERMINAL HUD (Global Draggable & Resizable Control Window)
-          const FloatingCyberTerminal(),
+          if (ref.watch(neuroCoreProvider.select((s) => s.isTerminalPinned)))
+            const FloatingCyberTerminal(),
         ],
       ),
     );

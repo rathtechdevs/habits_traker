@@ -15,7 +15,7 @@ is_speaking = False
 _lock = threading.Lock()
 
 
-def speak(text: str):
+def speak(text: str, model_key: str = None):
     """Speak text synchronously using Windows System.Speech, blocking until done."""
     global is_speaking
 
@@ -34,13 +34,26 @@ def speak(text: str):
     with _lock:
         is_speaking = True
 
-    log.info(f"Speaking: {clean[:60]}…")
+    key = (model_key or "").lower()
+    log.info(f"Speaking [{key}]: {clean[:60]}…")
+
+    # Construct specialized voice adjustments for different personas
+    voice_setup = ""
+    if "winsy" in key or "friday" in key:
+        voice_setup += "$s.SelectVoice('Microsoft Zira Desktop'); "
+        if "friday" in key:
+             voice_setup += "$s.Rate = -1; " # Slightly slower, calmer for Friday
+        else:
+             voice_setup += "$s.Rate = 1; "  # Energetic for Winsy
+    elif "007" in key or "008" in key:
+        voice_setup += "$s.SelectVoice('Microsoft David Desktop'); "
+        voice_setup += "$s.Rate = 1; "
 
     try:
-        # Synchronous .Speak() keeps the process alive until audio finishes
         cmd = (
             'Add-Type -AssemblyName System.Speech; '
             '$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; '
+            f'{voice_setup}'
             f'$s.Speak("{clean}")'
         )
         subprocess.run(
@@ -58,13 +71,12 @@ def speak(text: str):
         log.debug("TTS finished, mic can resume.")
 
 
-def speak_async(text: str):
+def speak_async(text: str, model_key: str = None):
     """Fire-and-forget: runs speak() in a background thread."""
     global is_speaking
-    # 🔐 Slam the lock IMMEDIATELY here to close the race condition gap!
     with _lock:
         is_speaking = True
         
-    t = threading.Thread(target=speak, args=(text,), daemon=True)
+    t = threading.Thread(target=speak, args=(text, model_key), daemon=True)
     t.start()
     return t
