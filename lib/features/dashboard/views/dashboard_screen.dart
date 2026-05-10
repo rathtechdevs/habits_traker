@@ -12,9 +12,14 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../models/habit_model.dart';
 import '../../../widgets/neon_button.dart';
-import '../../../services/wake_word_service.dart';
+import '../../../services/ai_core_socket.dart';
 import '../../../services/biometric_sensor_service.dart';
 import '../../ai/widgets/ai_status_widget.dart';
+
+import '../../ai/views/neuro_core_assistant_sheet.dart';
+import '../../ai/providers/neuro_core_provider.dart';
+import '../../ai/models/neuro_core_state.dart';
+import '../../ai/widgets/neuro_orb_widget.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -39,24 +44,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     _animationController.forward();
     _loadAISuggestion();
 
-    // Initialize hands-free voice activation sentinel!
+    // Listen for wake-word events from the Python AI Core via WebSocket
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      WakeWordService().init(onWakeWordDetected: () {
+      // Push live habit/task context to Python core
+      ref.read(neuroCoreProvider.notifier).pushContextToCore();
+
+      // Auto-show the assistant sheet when Python detects a wake word
+      AICoreSocket().onWakeDetected.listen((msg) {
         if (mounted) {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (context) => const AIChatScreen()),
-          );
+          NeuroCoreAssistantSheet.show(context);
         }
       });
-      // Start background wake-word sentinel
-      WakeWordService().startListening();
     });
   }
 
   @override
   void dispose() {
     _animationController.dispose();
-    WakeWordService().stopListening();
     super.dispose();
   }
 
@@ -108,11 +112,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       floatingActionButton:
           FloatingActionButton(
                 onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const AIChatScreen(),
-                    ),
-                  );
+                  NeuroCoreAssistantSheet.show(context);
                 },
                 backgroundColor: AppTheme.vaporwavePrimary,
                 elevation: 8,
@@ -162,6 +162,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
                       // Today's Progress Ring
                       _buildProgressRing(taskState),
+                      // 🛸 Dynamic Real-Time AI Audio-Telemetry Stream HUD
+                      _buildAIStreamingHUD(ref),
                       const SizedBox(height: 24),
 
                       // Quick Stats
@@ -198,6 +200,127 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         ],
       ),
     );
+  }
+
+  Widget _buildAIStreamingHUD(WidgetRef ref) {
+    final aiState = ref.watch(neuroCoreProvider);
+    
+    // Only reveal this UI construct if active interactions exist.
+    final isEngaged = aiState.assistantState != NeuroAssistantState.idle && 
+                      aiState.assistantState != NeuroAssistantState.offline && 
+                      aiState.assistantState != NeuroAssistantState.lowPowerListening && 
+                      aiState.assistantState != NeuroAssistantState.cooldown;
+
+    // If there's text to show, display even if returning to idle briefly so it doesn't flash-vanish.
+    final hasData = aiState.currentTranscript.isNotEmpty || aiState.lastAIResponse.isNotEmpty;
+
+    if (!isEngaged && !hasData) {
+      return const SizedBox.shrink(); // Stealth mode when dormant
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppTheme.vaporwavePrimary.withOpacity(0.05),
+            Colors.black38,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppTheme.vaporwavePrimary.withOpacity(0.2),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.vaporwavePrimary.withOpacity(0.1),
+            blurRadius: 12,
+            spreadRadius: -2,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.analytics_outlined, color: AppTheme.vaporwavePrimary, size: 16)
+                    .animate(onPlay: (c)=> c.repeat(reverse: true)).shimmer(duration: 1.seconds),
+                  const SizedBox(width: 8),
+                  Text(
+                    'LIVE NEURAL FEED: ${aiState.activeModel.toUpperCase()}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ],
+              ),
+              // Mini Visual Orb Variant to show action is live!
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: NeuroOrbWidget(state: aiState.assistantState, size: 16),
+              )
+            ],
+          ),
+          const Divider(color: Colors.white12, height: 20),
+          
+          if (aiState.currentTranscript.isNotEmpty) ...[
+            const Text(
+              'CAPTURED INPUT >',
+              style: TextStyle(color: AppTheme.vaporwavePrimary, fontSize: 7, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '"${aiState.currentTranscript}"',
+              style: const TextStyle(color: Colors.white70, fontSize: 11, fontStyle: FontStyle.italic),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          if (aiState.lastAIResponse.isNotEmpty) ...[
+            const Text(
+              'AI STREAM >',
+              style: TextStyle(color: AppTheme.vaporwaveSecondary, fontSize: 7, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              aiState.lastAIResponse,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ] else if (aiState.assistantState == NeuroAssistantState.thinking)
+             const Row(
+               children: [
+                 SizedBox(
+                   width: 12,
+                   height: 12,
+                   child: CircularProgressIndicator(strokeWidth: 1, color: Colors.amber),
+                 ),
+                 SizedBox(width: 8),
+                 Text('Synthesizing consciousness...', style: TextStyle(color: Colors.amber, fontSize: 10)),
+               ],
+             ).animate(onPlay:(c)=>c.repeat(reverse: true)).fadeOut(duration: 500.ms),
+
+        ],
+      ),
+    ).animate().slideY(begin: -0.1, duration: 400.ms).fadeIn();
   }
 
   Widget _buildBiometricHUD() {

@@ -7,6 +7,7 @@ import '../../features/dashboard/views/dashboard_screen.dart';
 import '../../features/habits/views/habits_screen.dart';
 import '../../features/tasks/views/tasks_screen.dart';
 import '../../features/stats/views/stats_screen.dart';
+import '../../features/ai/views/ai_settings_screen.dart';
 import '../../features/auth/viewmodels/auth_viewmodel.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -148,7 +149,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteConstants.settings,
         name: 'settings',
-        builder: (context, state) => const SettingsScreen(),
+        builder: (context, state) => const AISettingsScreen(),
       ),
     ],
     errorBuilder: (context, state) => ErrorScreen(error: state.error),

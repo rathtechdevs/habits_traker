@@ -1,0 +1,27 @@
+{
+  "active": "default_20260510_115518",
+  "sessions": {
+    "default_20260510_115518": [
+      {
+        "role": "user",
+        "content": "Hey Winsy",
+        "timestamp": "2026-05-10T11:55:18.930220"
+      },
+      {
+        "role": "assistant",
+        "content": "Tony here in the digital lab, just like your workshop. How's my favorite brain cell keeping up?",
+        "timestamp": "2026-05-10T11:55:20.291623"
+      },
+      {
+        "role": "user",
+        "content": "Hey Winsy",
+        "timestamp": "2026-05-10T11:55:45.432581"
+      },
+      {
+        "role": "assistant",
+        "content": "Glad to be your tech sidekick again! Ready to power through those projects with lightning-fast efficiency. Any new challenges that need solving today?",
+        "timestamp": "2026-05-10T11:55:46.940387"
+      }
+    ]
+  }
+}

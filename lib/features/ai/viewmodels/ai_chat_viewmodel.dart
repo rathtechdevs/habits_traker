@@ -7,6 +7,7 @@ import '../../stats/viewmodels/analytics_viewmodel.dart';
 import '../../../services/speech_service.dart';
 import '../../../services/biometric_sensor_service.dart';
 import '../services/ai_service.dart';
+import '../providers/ai_provider.dart';
 
 class AIChatState {
   final List<ChatMessageModel> messages;
@@ -17,7 +18,7 @@ class AIChatState {
   const AIChatState({
     this.messages = const [],
     this.isStreaming = false,
-    this.activePersonality = 'Tony Stark',
+    this.activePersonality = '007',
     this.errorMessage,
   });
 
@@ -41,21 +42,16 @@ class AIChatViewModel extends StateNotifier<AIChatState> {
   final AIService _aiService = AIService();
 
   AIChatViewModel(this._ref) : super(const AIChatState(messages: [])) {
-    // Add initial greeting from FRIDAY
+    // Add initial greeting from Agent 007
     state = AIChatState(
       messages: [
         ChatMessageModel(
           role: 'assistant',
-          content: "Hello! I am FRIDAY, your personal AI Discipline and Productivity Coach. Ready to conquer your habits today?",
+          content: "Hello! I am Agent 007, your charming and friendly AI companion. Ready to chat or coordinate our next mission today?",
           timestamp: DateTime.now(),
         ),
       ],
     );
-
-    // Automatically speak the greeting on app startup!
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      SpeechService().speak("Hello! I am FRIDAY, your personal AI Discipline and Productivity Coach. Ready to conquer your habits today?");
-    });
   }
 
   Future<void> sendMessage(String text) async {
@@ -111,10 +107,12 @@ class AIChatViewModel extends StateNotifier<AIChatState> {
         'sleep_quality': vitals.sleepQuality,
         'heart_rate': vitals.heartRate,
         'focus_hours': vitals.activeFocusHours.toStringAsFixed(1),
-      }
+      },
+      'personality': state.activePersonality,
     };
 
     try {
+      final activeModel = _ref.read(aiProvider).activeModel;
       final messagesPayload = state.messages
           .take(state.messages.length - 1) // exclude placeholder
           .map((m) => {
@@ -126,7 +124,7 @@ class AIChatViewModel extends StateNotifier<AIChatState> {
           .toList();
 
       final streamResponse = await _aiService.streamChatDirect(
-        model: 'phi',
+        model: activeModel,
         messages: messagesPayload,
         context: contextData,
       );

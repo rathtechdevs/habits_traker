@@ -1,0 +1,155 @@
+"""
+NeuroHabit AI OS — Main Orchestrator
+Entry point for the Python AI Core. Boots every subsystem in sequence:
+  1. Logger
+  2. State Machine → INITIALIZING
+  3. Speech Engine (calibrate mic)
+  4. Model Manager (check Ollama, warm default model)
+  5. Conversation Engine
+  6. AI Router
+  7. Wake Engine (background thread)
+  8. WebSocket Server (main async loop)
+"""
+
+import asyncio
+import sys
+import os
+import psutil
+
+from config import DEFAULT_MODEL, MODELS
+from logger import get_logger
+from state_manager import StateManager, SystemState
+from model_manager import ModelManager
+from speech_engine import SpeechEngine
+from conversation_engine import ConversationEngine
+from ai_router import AIRouter
+from wake_engine import WakeEngine
+import tts_engine
+import websocket_server
+
+log = get_logger("MAIN")
+sm  = StateManager()
+
+
+async def on_wake_detected(model_key: str, raw_text: str):
+    """Called by WakeEngine when a wake word is heard."""
+    label = MODELS[model_key]["label"]
+    log.info(f"Activating {label}…")
+
+    # Switch model if needed
+    await mm.switch_to(model_key)
+
+    # Speak activation line
+    activation = f"⚡ {label} online, Boss."
+    tts_engine.speak_async(activation)
+
+    # Broadcast to Flutter
+    await websocket_server.broadcast({
+        "type": "wake_detected",
+        "model": model_key,
+        "label": label,
+        "spoken": activation,
+    })
+
+    # Enter full listening mode for a conversation turn
+    sm.set_state(SystemState.LISTENING)
+    await websocket_server.broadcast({"type": "state_update", "state": "listening"})
+
+    text = se.listen_once()
+    if text:
+        await websocket_server.broadcast({"type": "transcript", "text": text, "final": True})
+        result = await router.route(text, websocket_server._user_context)
+
+        if result["type"] == "response":
+            for chunk in result.get("chunks", []):
+                await websocket_server.broadcast({"type": "ai_chunk", "text": chunk})
+            await websocket_server.broadcast({"type": "ai_done", "text": result["text"]})
+        elif result["type"] == "command":
+            await websocket_server.broadcast({
+                "type": "command",
+                "action": result["action"],
+                "spoken": result["spoken"],
+            })
+
+    sm.set_state(SystemState.COOLDOWN)
+    await asyncio.sleep(1)  # brief cooldown before re-entering low-power
+
+
+def wake_callback_sync(model_key: str, raw_text: str):
+    """Sync wrapper so WakeEngine's thread can schedule the async handler."""
+    try:
+        loop = asyncio.get_running_loop()
+        asyncio.run_coroutine_threadsafe(on_wake_detected(model_key, raw_text), loop)
+    except RuntimeError:
+        pass
+
+
+# ── Global instances ───────────────────────────────────
+se     = SpeechEngine()
+mm     = ModelManager()
+ce     = ConversationEngine(mm)
+router = AIRouter(mm, ce)
+we     = WakeEngine(se)
+
+
+async def main():
+    sm.set_state(SystemState.INITIALIZING)
+    log.info("=" * 50)
+    log.info("  NeuroHabit AI OS — Booting…")
+    log.info("=" * 50)
+
+    # 1. Calibrate microphone
+    se.calibrate()
+
+    # 2. Check Ollama
+    ollama_ok = await mm.check_ollama()
+    if ollama_ok:
+        log.info("✅ Ollama is reachable.")
+        available = await mm.list_available_models()
+        log.info(f"Available models: {available}")
+
+        # 3. Warm default model
+        await mm.warmup(DEFAULT_MODEL)
+    else:
+        log.warning("⚠️ Ollama is offline. AI features will be limited.")
+
+    # 4. Register wake callback and start background listener
+    we.set_callback(wake_callback_sync)
+    we.start()
+
+    # 5. Register dependencies for WebSocket handler
+    websocket_server.set_dependencies(router, mm, we, ce)
+
+    sm.set_state(SystemState.IDLE)
+    tts_engine.speak_async("Neural core online. All systems ready.")
+
+    # 6. Start WebSocket server (blocks forever)
+    await websocket_server.start_server()
+
+
+def enforce_single_instance():
+    """Search for and terminate any other python instances running this main.py file to prevent collisions."""
+    current_pid = os.getpid()
+    script_name = os.path.basename(__file__)
+    
+    for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
+        try:
+            # Exclude current process
+            if proc.info['pid'] == current_pid:
+                continue
+                
+            cmdline = proc.info['cmdline']
+            if cmdline and any(script_name in arg for arg in cmdline):
+                log.warning(f"🛡️ COLLISION DETECTED: Killing orphaned instance (PID: {proc.info['pid']})")
+                proc.terminate()
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            pass
+
+if __name__ == "__main__":
+    enforce_single_instance()
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        log.info("Shutting down…")
+        we.stop()
+        sys.exit(0)

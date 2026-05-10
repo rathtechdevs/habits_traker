@@ -40,13 +40,14 @@ dependencies:
   google_sign_in: ^6.1.6
   
   # Notifications
-  flutter_local_notifications: ^21.0.0
   permission_handler: ^11.1.0
+  speech_to_text: ^7.3.0
   
   # Timezone
   timezone: ^0.11.0
   http: ^1.6.0
   dio: ^5.9.2
+  web_socket_channel: ^3.0.1
 
 dev_dependencies:
   flutter_test:

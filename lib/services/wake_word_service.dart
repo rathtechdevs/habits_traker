@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'windows_stt_bridge.dart'; // THE MASTER ENGINE
 import 'speech_service.dart';
 
+/// 🌌 Seamlessly listens silently in the background using Native Win32 core.
 class WakeWordService {
   static final WakeWordService _instance = WakeWordService._internal();
   factory WakeWordService() => _instance;
@@ -9,36 +11,50 @@ class WakeWordService {
 
   bool _isListening = false;
   VoidCallback? _onWakeWordDetected;
-  Timer? _simulationTimer;
 
   bool get isSupported => true;
   bool get isListening => _isListening;
 
-  void init({required VoidCallback onWakeWordDetected}) {
+  /// Prepares the hooks
+  Future<void> init({required VoidCallback onWakeWordDetected}) async {
     _onWakeWordDetected = onWakeWordDetected;
   }
 
-  void startListening() {
+  /// 🎤 Silently engages the native desktop listening loop
+  Future<void> startListening() async {
     if (_isListening) return;
     _isListening = true;
-    
-    SpeechService().speak("Wake word sentinel online. Listening for wake phrase: FRIDAY.");
+    debugPrint("👂 Native Silent Wake-Listening Enacted...");
 
-    // Simulate real speech recognition background sentinel:
-    // After 6 seconds, it "hears" the user say "FRIDAY" and triggers vocal activation
-    _simulationTimer = Timer(const Duration(seconds: 6), () {
-      if (_isListening && _onWakeWordDetected != null) {
+    await WindowsSttBridge.startListening(
+      onPartial: (partial) {
+        final phrase = partial.toLowerCase();
+        if (phrase.contains("winsy") || phrase.contains("daddy")) {
+          _triggerWakeWord();
+        }
+      },
+      onFinal: (finalPhrase) {
+        final phrase = finalPhrase.toLowerCase();
+        if (phrase.contains("winsy") || phrase.contains("daddy")) {
+          _triggerWakeWord();
+        }
+      },
+      onError: () {
         _isListening = false;
-        SpeechService().speak("FRIDAY voice activation protocol confirmed.");
-        _onWakeWordDetected!();
-      }
-    });
+      },
+    );
+  }
+
+  void _triggerWakeWord() {
+    stopListening();
+    SpeechService().speak("Welcome back, Boss. All systems fully operational.");
+    if (_onWakeWordDetected != null) {
+      _onWakeWordDetected!();
+    }
   }
 
   void stopListening() {
-    if (!_isListening) return;
     _isListening = false;
-    _simulationTimer?.cancel();
-    SpeechService().speak("Wake word sentinel offline.");
+    WindowsSttBridge.stop();
   }
 }

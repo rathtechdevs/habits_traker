@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../services/mock_html.dart' if (dart.library.html) 'dart:html' as html;
 
@@ -6,55 +7,74 @@ class SpeechService {
   factory SpeechService() => _instance;
   SpeechService._internal();
 
-  bool get isSupported => kIsWeb;
+  bool get isSupported => true;
 
-  // Dynamic user-configurable settings
+  // Configuration settings
   bool ttsEnabled = true;
   double speechRate = 1.05;
   double speechPitch = 1.1;
 
+  // Internal handle to current active speech process!
+  Process? _currentSpeechProcess;
+
   void speak(String text) {
-    if (!kIsWeb || !ttsEnabled) return;
-    try {
-      final synth = html.window.speechSynthesis;
-      if (synth != null) {
-        // Cancel any ongoing speech
-        synth.cancel();
-        
-        // Remove markdown formatting / asterisks before speaking
-        final cleanText = text.replaceAll('*', '').replaceAll('#', '').replaceAll('`', '');
-        final utterance = html.SpeechSynthesisUtterance(cleanText);
-        
-        // Find a premium assistant or natural voice
-        final voices = synth.getVoices();
-        dynamic selectedVoice;
-        for (final voice in voices) {
-          final nameLower = (voice.name ?? '').toLowerCase();
-          if (nameLower.contains('google') || nameLower.contains('natural') || nameLower.contains('female')) {
-            selectedVoice = voice;
-            break;
-          }
+    if (!ttsEnabled) return;
+    
+    // Force stop previous speech before starting new one
+    stop();
+
+    // Remove markdown formatting / quotes before feeding to engine
+    final cleanText = text
+        .replaceAll('*', '')
+        .replaceAll('#', '')
+        .replaceAll('`', '')
+        .replaceAll('"', "'")
+        .replaceAll('\n', ' ')
+        .trim();
+
+    if (cleanText.isEmpty) return;
+
+    if (kIsWeb) {
+      try {
+        final synth = html.window.speechSynthesis;
+        if (synth != null) {
+          final utterance = html.SpeechSynthesisUtterance(cleanText);
+          utterance.rate = speechRate; 
+          utterance.pitch = speechPitch; 
+          synth.speak(utterance);
         }
-        
-        if (selectedVoice != null) {
-          utterance.voice = selectedVoice;
-        }
-        
-        // Advanced sci-fi tuning
-        utterance.rate = speechRate; 
-        utterance.pitch = speechPitch; 
-        
-        synth.speak(utterance);
+      } catch (e) {
+        debugPrint('Error on Web Speech: $e');
       }
-    } catch (e) {
-      debugPrint('Error speaking text: $e');
+    } else if (Platform.isWindows) {
+      try {
+        // 🌌 THE ULTIMATE SYNC-ENGINE SCRIPT
+        // Uses synchronous .Speak() to ensure buffer streaming remains active until output is done!
+        final psCommand = 'Add-Type -AssemblyName System.Speech; \$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer; \$synth.Speak("$cleanText")';
+        
+        // Start the sub-process and store the reference!
+        Process.start('powershell', ['-NoProfile', '-Command', psCommand]).then((proc) {
+          _currentSpeechProcess = proc;
+        });
+      } catch (e) {
+        debugPrint('Error initiating Windows speech: $e');
+      }
     }
   }
 
   void stop() {
-    if (!kIsWeb) return;
-    try {
-      html.window.speechSynthesis?.cancel();
-    } catch (_) {}
+    if (kIsWeb) {
+      try {
+        html.window.speechSynthesis?.cancel();
+      } catch (_) {}
+    } else if (Platform.isWindows) {
+      try {
+        // Target killing ONLY the output audio process, NOT hurting the STT engine!
+        if (_currentSpeechProcess != null) {
+          _currentSpeechProcess!.kill();
+          _currentSpeechProcess = null;
+        }
+      } catch (_) {}
+    }
   }
 }

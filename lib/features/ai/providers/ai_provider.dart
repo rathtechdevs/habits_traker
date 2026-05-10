@@ -23,18 +23,30 @@ class AIProviderViewModel extends StateNotifier<AIState> {
       return;
     }
 
-    // 2. Verify 'phi' model is pulled and available
+    // 2. Verify model availability in priority order: qwen2.5:3b -> gemma3:4b -> gemma -> phi
     state = state.copyWith(status: NeuroCoreStatus.loadingModel);
-    final modelAvailable = await _aiService.verifyModelAvailable(state.activeModel);
     
-    if (!modelAvailable) {
+    String matchedModel = 'phi';
+    bool found = false;
+    for (final modelName in ['qwen2.5:3b', 'gemma3:4b', 'gemma', 'phi']) {
+      final isAvail = await _aiService.verifyModelAvailable(modelName);
+      if (isAvail) {
+        matchedModel = modelName;
+        found = true;
+        break;
+      }
+    }
+    
+    if (!found) {
       state = state.copyWith(
         status: NeuroCoreStatus.offline,
         isLoading: false,
-        errorMessage: "Model '${state.activeModel}' not detected. Run 'ollama pull ${state.activeModel}' in powershell.",
+        errorMessage: "No supported Ollama models detected. Run 'ollama pull qwen2.5:3b' or 'gemma3:4b' in powershell.",
       );
       return;
     }
+
+    state = state.copyWith(activeModel: matchedModel);
 
     // 3. Warm up the model silently in VRAM/RAM
     state = state.copyWith(status: NeuroCoreStatus.warmingUp);

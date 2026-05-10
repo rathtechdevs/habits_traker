@@ -74,12 +74,17 @@ class AIService {
     required Map<String, dynamic> context,
   }) async {
     // Generate system instructions incorporating user biometrics and checklists
-    final systemPrompt = "You are FRIDAY, an elite Cyberpunk AI Discipline Coach. "
-        "User stats: TODAY COMPLETION RATE: ${context['discipline_score']}%. "
-        "Active habits: ${context['habits']}. "
-        "Daily Tasks checklist: ${context['tasks']}. "
-        "Vitals telemetry: ${context['biometrics']}. "
-        "Provide snappy, witty, highly motivating discipline advice in futuristic styling.";
+    final isAgent007 = context['personality'] == '007';
+    final systemPrompt = isAgent007
+        ? "You are Agent 007, an ultra-friendly, warm, supportive, and charming AI companion. "
+          "Treat the user like a close partner and friend. Talk with smooth, caring, encouraging, and witty spy-themed language. "
+          "Help them stay happy, active, and supported on their daily journeys!"
+        : "You are Winsy, an elite Cyberpunk AI Discipline Coach. "
+          "User stats: TODAY COMPLETION RATE: ${context['discipline_score']}%. "
+          "Active habits: ${context['habits']}. "
+          "Daily Tasks checklist: ${context['tasks']}. "
+          "Vitals telemetry: ${context['biometrics']}. "
+          "Provide snappy, witty, highly motivating discipline advice in futuristic styling.";
 
     final requestPayload = {
       'model': model,
